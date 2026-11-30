@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&family=Rubik:wght@800&display=swap">
 <style>
 /* Layout: pixel arcade. Deep indigo night with a pixel starfield, a console panel with amber
    title and account controls, tabs for Games / Friends / Stats, then cartridge shelves.
@@ -230,6 +230,7 @@ h2::before { content: ""; flex: none; width: 10px; height: 10px; background: var
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
+.name.he { font-family: "Rubik", system-ui, sans-serif; font-weight: 800; font-size: 15px; line-height: 1.2; }
 .face:hover .label { filter: brightness(1.1); }
 
 .cart.insert { animation: insert 0.5s steps(3, end); }
@@ -284,6 +285,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 @media (max-width: 380px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 10px; }
   .name { font-size: 9px; }
+  .name.he { font-size: 14px; }
 }
 
 /* panels for friends and stats */
@@ -606,7 +608,15 @@ var GROUPS = [
     { id: "wordle", name: "Wordle", url: "https://www.nytimes.com/games/wordle/index.html", emoji: "🟩", isDaily: true, score: { type: "guesses", max: 6 } },
     { id: "poople", name: "Poople", url: "https://poople.io/", emoji: "💩", isDaily: true, score: { type: "points", low: true } }, // ? fewest steps wins
     { id: "fermi", name: "Fermi", url: "https://fermi.gg/", emoji: "🧮", isDaily: true, score: { type: "points" } },  // ?
-    { id: "googlefeud", name: "Google Feud", url: "https://googlefeud.com/", emoji: "💬", isDaily: true, score: { type: "points" } } // ?
+    { id: "googlefeud", name: "Google Feud", url: "https://googlefeud.com/", emoji: "💬", isDaily: true, score: { type: "points" } }, // ?
+    { id: "rarescraper", name: "Rarescraper", url: "https://rarescraper.com/", emoji: "🗼", isDaily: true, score: { type: "points" } }, // ? tower height
+    { id: "wonderhop", name: "Wonderhop", url: "https://wonderhop.io/", emoji: "🐸", isDaily: true, score: { type: "points" } }, // ?
+    { id: "f1dle", name: "F1dle", url: "https://f1dle.com/", emoji: "🏎️", isDaily: true, score: { type: "guesses" } } // ?
+  ]},
+  { name: "Hebrew Games", games: [
+    { id: "haboydem", name: "הבוידעם", url: "https://haboydem.co.il/", emoji: "📦", isDaily: true, score: { type: "points" } }, // ?
+    { id: "nadir", name: "נדיר", url: "https://playnadir.com/", emoji: "💎", isDaily: true, score: { type: "points" } }, // ?
+    { id: "nachshir", name: "נחשיר", url: "https://guesssong.co.il/categories", emoji: "🎶", isDaily: true, score: { type: "guesses" } } // ?
   ]}
 ];
 
@@ -1056,6 +1066,8 @@ function build() {
       a.innerHTML = '<span class="grip"></span><span class="label"><span class="emo"></span><span class="name"></span></span>';
       a.querySelector(".emo").appendChild(pixelEmoji(game.emoji));
       a.querySelector(".name").textContent = game.name;
+      a.querySelector(".name").dir = "auto";
+      if (/[\u0590-\u05FF]/.test(game.name)) a.querySelector(".name").classList.add("he");
       cart.appendChild(a);
       a.addEventListener("pointerdown", function () { pressFx(cart); });
       a.addEventListener("click", function () { pressFx(cart); trackGame(game); });
