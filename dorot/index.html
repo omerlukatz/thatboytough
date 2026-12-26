@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Dorot time travel</title>
+<meta name="claude:search" content="Dorot is a daily history guessing game about Israel. Players read seven moments from 1860 to today, type the year of each within 25 seconds, and a pixel-art traveller moves through five eras of the country, further for closer guesses. Blue enamel street-sign panels over a pixel landscape. Also: year guessing game, Israeli history quiz, Wordle for history.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+// Fonts load in the background, so a slow or blocked font server can never hold up the game.
+{const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Handjet:wght@600&family=Jersey+10&family=Rubik:wght@400;500;700&display=swap';document.head.append(l)}
+// If the game cannot start, say why instead of leaving an empty page.
+addEventListener('error',e=>{if(window.dorotStarted||!e.message)return;const show=()=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:auto 12px 12px;z-index:9;background:#fff;color:#10203f;padding:14px;border-radius:10px;font:16px/1.4 Arial,sans-serif';d.textContent='The game could not start. Please reload the page. ('+e.message+', line '+e.lineno+')';document.body.append(d)};document.body?show():addEventListener('DOMContentLoaded',show)});
+</script>
+<style>
+:root{color-scheme:light;--blue:#17489b;--deep:#0e2f6b;--white:#fff;--orange:#ff8a1f;--ink:#10203f;--pix:"Jersey 10","Handjet","Courier New",monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#141a4a;color:#fff;font:16px/1.45 Rubik,Arial,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+h1,h2,p{margin:0}
+.sign{background:var(--blue);border-radius:14px;box-shadow:inset 0 0 0 4px var(--blue),inset 0 0 0 7px #fff,0 5px 0 #0b2454;padding:22px 26px;text-align:center}
+.go{background:var(--orange);color:var(--ink);font:400 28px/1 var(--pix);border-radius:10px;padding:0 24px;box-shadow:0 5px 0 #a94f00}
+.go:hover{background:#ffa04a}.go:active{transform:translateY(3px);box-shadow:0 2px 0 #a94f00}
+.alt{background:#fff;color:var(--deep);font-weight:500;border-radius:10px;padding:0 16px;box-shadow:0 4px 0 #8fa3c9}
+.alt:hover{background:#e6eefc}
+#hud{position:fixed;inset:12px 12px auto;display:flex;align-items:center;justify-content:space-between;gap:8px;font:400 21px/1 var(--pix)}
+#hud>*{background:var(--deep);border-radius:8px;min-height:40px;padding:0 12px;display:flex;align-items:center;white-space:nowrap}
+#pips{gap:5px}#pips i{width:12px;height:12px;background:#4562a0}#pips i.now{box-shadow:0 0 0 2px #fff}
+#end-hud{background:none;padding:0;gap:8px}#end-hud>*{background:var(--deep);border-radius:8px;min-height:40px;padding:0 12px;display:flex;align-items:center}
+#home,#play{position:fixed;inset:0;pointer-events:none}#home>*,#play>*{pointer-events:auto}
+#home .sign{position:absolute;left:50%;top:7%;transform:translateX(-50%);width:min(500px,calc(100% - 32px))}
+#home h1{font:400 clamp(72px,14vw,112px)/.85 var(--pix);letter-spacing:.03em}
+#home .he{font-weight:700;font-size:clamp(28px,5vw,38px);line-height:1.1}
+#home p{margin-top:10px}
+#start{position:absolute;left:50%;transform:translateX(-50%);bottom:84px;width:min(430px,calc(100% - 32px));min-height:64px;font-size:34px}
+#links{position:absolute;bottom:20px;left:16px;right:16px;display:flex;gap:10px;justify-content:center}
+#card{position:absolute;left:50%;top:68px;transform:translateX(-50%);width:min(600px,calc(100% - 24px))}
+#q{font-weight:700;font-size:clamp(22px,4.2vw,34px);line-height:1.15;text-wrap:balance}
+#hint{margin-top:8px;color:#cfe0ff}
+#arrive{position:absolute;left:50%;top:72px;transform:translateX(-50%);min-width:230px;white-space:nowrap;animation:drop .35s ease-out}#arrive *{display:block;font-style:normal}#arrive b{font:400 40px/1 var(--pix)}#arrive span,#arrive em{color:#cfe0ff}
+@keyframes drop{from{transform:translate(-50%,-40px);opacity:0}}@media(prefers-reduced-motion:reduce){#arrive{animation:none}}
+#dock{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:min(420px,calc(100% - 24px))}
+#row{display:grid;grid-template-columns:64px minmax(0,1fr) 84px;gap:8px}
+#row>*{height:60px;border-radius:10px;font:400 35px/1 var(--pix)}
+#time{background:var(--deep);display:grid;place-items:center}#time.low{background:#c62e3a}
+#year{background:#fff;color:var(--deep);border:4px solid var(--blue);text-align:center;font-size:42px;letter-spacing:.12em;width:100%}
+#year::placeholder{color:#7f92b8}
+#range{text-align:center;margin-top:8px;font-size:14px;color:#fff;text-shadow:0 1px 2px #000}
+#keys{display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+#keys button{height:46px;background:#fff;color:var(--deep);font:400 30px/1 var(--pix);border-radius:8px;box-shadow:0 3px 0 #8fa3c9}
+#keys button:active{background:#cfe0ff}
+.touch #keys{display:grid}.touch #range{display:none}.touch #dock{bottom:12px}
+#ans{text-align:start}#ans h2{font-size:17px;line-height:1.3;font-weight:500;color:#cfe0ff}
+#nums{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:12px 0 0}
+#nums span{font-size:16px}#nums .go{margin-inline-start:auto;font-size:28px}#ans p{margin-top:8px}
+#nums .tag{margin:0;font-size:25px;color:var(--ink)}
+.tag{font:400 24px/1 var(--pix);color:var(--ink);padding:9px 12px;border-radius:7px;margin-inline-start:auto}
+#tl{position:relative;height:102px;margin-top:6px}#tl i{position:absolute;top:52px;height:4px}#tl .axis{left:0;right:0;background:#5b80c6}#tl .gap{height:8px;top:50px;width:0}
+.pt{position:absolute;top:44px;transform:translateX(-50%);text-align:center;line-height:1;white-space:nowrap}.pt::before{content:"";display:block;width:8px;height:20px;margin:0 auto 4px;background:currentColor}
+.pt.top{top:auto;bottom:42px}.pt.top::before{display:none}.pt.top::after{content:"";display:block;width:8px;height:20px;margin:4px auto 0;background:currentColor}
+.pt b{display:block;font:400 38px/.9 var(--pix)}#ans p,#nums .tag,#nums span{opacity:0}.told #ans :is(p,.tag,span){opacity:1;transition:opacity .3s}.land b{animation:land .3s}@keyframes land{40%{transform:scale(1.35)}}@media(prefers-reduced-motion:reduce){.land b{animation:none}}
+#over{position:fixed;inset:0;overflow:auto;background:#0e2f6bf2;padding:28px 16px 48px}
+#over>div{max-width:660px;margin:auto}
+#over a{color:inherit}
+#total{font:400 110px/.9 var(--pix)}#total small{font-size:32px;color:#a9c1f0}
+#curve{display:block;width:100%;height:210px;margin-top:10px;font-family:Rubik,Arial,sans-serif}.you{font:400 24px var(--pix);paint-order:stroke;stroke:#0e2f6b;stroke-width:7px;stroke-linejoin:round}#beat{font:400 26px/1.1 var(--pix);margin-top:6px}
+#score{display:flex;align-items:center;flex-wrap:wrap;gap:8px 26px}
+/* the rank, stuck on beside the score once the curve has finished */
+#rank{font:400 42px/1 var(--pix);color:#10203f;padding:10px 18px 12px;border:5px solid #fff;border-radius:14px;box-shadow:0 5px 0 #0009;transform:rotate(-8deg);visibility:hidden}
+#rank.on{visibility:visible;animation:stick .5s cubic-bezier(.3,0,.5,1)}
+@keyframes stick{0%{transform:translate(30px,-40px) rotate(22deg) scale(2.6);opacity:0;box-shadow:0 40px 24px #0005}45%{transform:rotate(-11deg) scale(.86);opacity:1;box-shadow:0 1px 0 #0009}70%{transform:rotate(-6deg) scale(1.07)}100%{transform:rotate(-8deg)}}
+@media(prefers-reduced-motion:reduce){#rank.on{animation:none}}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}
+ol{list-style:none;margin:0;padding:0}
+li{padding:13px 0;border-top:2px solid #2c56a5;display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:3px 12px;align-items:center}
+li b{font:400 31px/1 var(--pix)}li em{font-style:normal;color:#cfe0ff;font-size:14px;grid-column:2}li .tag{font-size:21px;padding:6px 9px;grid-row:1/3;grid-column:3}
+li a{text-underline-offset:3px;text-decoration-color:#7fa2e6}
+.bar{grid-column:2;height:8px;background:#2c56a5}.bar i{display:block;height:100%}
+#stats{display:flex;gap:28px;margin-top:20px;flex-wrap:wrap}#stats b{font:400 38px/1 var(--pix);display:block}#stats span{font-size:14px;color:#cfe0ff}
+dialog{border:0;color:#fff;max-width:520px;width:calc(100% - 32px);text-align:start!important;max-height:88vh;overflow:auto}
+dialog::backdrop{background:#0009}dialog h2{font:400 38px/1 var(--pix)}dialog p{margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0 18px}td,th{padding:7px 4px;border-bottom:1px solid #5b80c6;text-align:start}
+#dev{position:fixed;z-index:5;right:8px;top:62px;width:250px;max-height:calc(100% - 74px);overflow:auto;background:#fff;color:var(--ink);border-radius:10px;padding:0 12px;font-size:14px;box-shadow:0 4px 0 #0b2454}
+#dev:not([open]){width:auto}#dev[open]{padding-bottom:12px}#dev summary{min-height:44px;line-height:44px;font-weight:700;cursor:pointer}
+#dev h2{font-size:14px;margin:12px 0 6px}#dev p{margin:4px 0;color:#44557a}
+.set{display:flex;flex-wrap:wrap;gap:6px}#dev button{background:#dbe6fb;color:var(--ink);border-radius:7px;padding:0 10px;min-height:36px}#dev button:hover{filter:brightness(.94)}
+#dev label{display:flex;align-items:center;gap:8px;min-height:36px}#dev input[type=checkbox]{width:20px;height:20px}
+#dev select,#dev input[type=number]{width:100%;min-height:36px;border:1px solid #8fa3c9;border-radius:7px;background:#fff;padding:0 8px;font-size:16px;margin-bottom:6px}#dev-off{width:100%;margin-top:14px}
+#pips:empty{visibility:hidden}
+@media(min-width:680px){body:has(#dev[open]:not([hidden])) :is(#card,#dock,#home .sign,#start){left:calc(50% - 132px);max-width:calc(100% - 290px)}body:has(#dev[open]:not([hidden])) #links{right:270px}body:has(#dev[open]:not([hidden])) #over{padding-right:280px}}
+@media(max-width:760px){#dev:not([open]){top:40%}}
+.touch:not(.flat) #card.result{top:auto;bottom:12px;padding:16px 18px}.touch:not(.flat) #nums{gap:8px 10px}.touch:not(.flat) #nums .tag{font-size:22px;padding:9px}.touch:not(.flat) #nums .go{padding:0 18px}.touch:not(.flat) .pt::before,.touch:not(.flat) .pt.top::after{height:14px}
+.flat #card,.flat #arrive{top:56px}.flat .sign{padding:12px 18px}.flat .result{left:calc(24% + 76px)!important;right:12px;width:auto!important;transform:none!important}.flat #arrive{left:62%}
+:is(.touch,.flat) #tl{height:82px;margin:4px 0 0}:is(.touch,.flat) #tl i{top:42px}:is(.touch,.flat) #tl .gap{top:40px}:is(.touch,.flat) .pt{top:37px}:is(.touch,.flat) .pt.top{top:auto;bottom:31px}:is(.touch,.flat) .pt::before,:is(.touch,.flat) .pt.top::after{height:14px}:is(.touch,.flat) .pt b{font-size:30px}.flat #nums{margin:6px 0}.flat #ans p{font-size:15px;line-height:1.3;margin-top:4px}
+.flat.touch #dock{left:auto;right:10px;bottom:8px;width:290px;transform:none}.flat.touch #row>*{height:46px}.flat.touch #keys button{height:40px;min-height:40px}.flat.touch #ask{padding:0}.flat.touch #card:not(.result){left:12px;transform:none;width:calc(100% - 324px)}
+.flat #home .sign{top:10px}.flat #home h1{font-size:54px}.flat #home .he{display:none}.flat #home p{margin-top:4px}.flat #start{left:auto;right:12px;transform:none;width:300px;bottom:70px;min-height:52px}.flat #links{left:auto;right:12px;bottom:12px}
+@media(max-width:560px){#hud{font-size:19px;inset:8px 8px auto}#hud>*,#end-hud>*{padding:0 9px}#pips{gap:3px}#pips i{width:8px;height:8px}.sign{padding:18px}#card{top:58px}#era span{display:none}#total{font-size:92px}#score{gap:8px 16px}#rank{font-size:31px;padding:8px 12px 10px;border-width:4px}}
+@media(max-height:620px){.sign{padding:14px 18px}#home .he{display:none}#home h1{font-size:62px}#q{font-size:22px}}
+@media(max-height:700px){.touch:not(.flat) #home .sign{top:14px}.touch #home .he{display:none}}
+#row,#keys,#tl,#total,#curve{direction:ltr}
+[lang=he] #home h1{font-size:clamp(80px,15vw,120px);line-height:.8;letter-spacing:0}[lang=he] #home .he{font-family:var(--pix);font-weight:400;letter-spacing:.06em}
+[lang=he] #row .go,[lang=he] #keys button{letter-spacing:0}[lang=he] #q{line-height:1.25}
+@media(max-width:560px){#links{gap:7px;left:8px;right:8px}#links .alt{padding:0 11px;white-space:nowrap}[lang=he] #home h1{font-size:84px}}
+@media(max-height:620px){[lang=he] #home h1{font-size:64px}}.flat[lang=he] #home h1{font-size:56px}
+</style></head><body>
+<canvas id="c" aria-hidden="true"></canvas>
+<div id="hud" hidden><div id="era"></div><div id="pips" role="img"></div><div id="end-hud"><button id="snd" aria-label="Sound" aria-pressed="true"></button><div id="pts"></div></div></div>
+<main>
+<section id="home"><div class="sign" id="sign"><div class="he" id="name2" lang="he">דורות</div><h1 id="name1">DOROT</h1><p id="intro">Seven moments from Israel's history, 25 seconds each. The closer your guess, the further you travel.</p></div>
+<button id="start" class="go">Start the journey</button>
+<div id="links"><button id="how" class="alt">How to play</button><button id="lang" class="alt">עברית</button></div></section>
+<section id="play" hidden>
+<div id="card" class="sign"><div id="ask"><h1 id="q"></h1><p id="hint"></p></div><div id="ans" hidden aria-live="polite"></div></div>
+<div id="arrive" class="sign" role="status" hidden><span></span><b></b><em></em></div>
+<form id="dock" autocomplete="off"><div id="row"><div id="time" role="timer"></div><input id="year" inputmode="numeric" maxlength="4" ><button class="go" id="go" style="padding:0"></button></div><div id="range"></div><div id="keys"></div></form>
+</section></main>
+<div id="over" hidden><div id="sum"></div></div>
+<dialog id="help" class="sign"></dialog>
+<details id="dev" lang="en" dir="ltr" open hidden><summary>Developer mode</summary>
+<p>Nothing you play here is saved.</p><p id="dev-calm" hidden>Your device asks for reduced motion, so most animations are skipped.</p>
+<h2>Jump to an era</h2><div id="dev-eras" class="set"></div>
+<h2>Play a score</h2><div id="dev-scores" class="set"></div><p>During a question, this answers it with that score.</p>
+<h2>Animations</h2><div class="set"><button type="button" id="dev-ride">Ride on / off</button><button type="button" id="dev-pop">Confetti</button><button type="button" id="dev-gold">Gold sparks</button></div>
+<label>Speed <select id="dev-speed"><option value="0.25">Quarter</option><option value="0.5">Half</option><option value="1">Normal</option><option value="3">Triple</option></select></label>
+<h2>Game</h2><label><input type="checkbox" id="dev-pause"> Pause the timer</label><label><input type="checkbox" id="dev-answers"> Show answers</label>
+<label for="dev-pick">Ask a moment</label><select id="dev-pick"></select><div class="set"><button type="button" id="dev-ask">Ask it</button></div>
+<label>Day <input type="number" id="dev-day" min="1"></label><div class="set"><button type="button" id="dev-play">Play that day</button><button type="button" id="dev-end">Skip to results</button></div>
+<button type="button" id="dev-off">Turn off developer mode</button></details>
+<script>
+// Each moment: [year, "text that finishes with 'in…'", "hint", "fact shown after the answer", "Wikipedia article", quiet?]
+// quiet = 1 for sombre moments: no confetti or fanfare.
+// Any number of moments works. Add a line and it joins the daily rotation.
+const EVENTS = [
+[1860,"Mishkenot Sha'ananim is built","First Jewish quarter outside Jerusalem's Old City walls","It was paid for by the estate of Judah Touro, an American philanthropist from New Orleans.","Mishkenot Sha'ananim"],
+[1863,"Jerusalem's first Hebrew newspaper, HaLevanon, is printed","Its name means 'The Lebanon'","The Ottoman authorities shut it down within its first year, and it later moved to Paris, Mainz and London.","HaLevanon"],
+[1866,"American settlers from Maine land in Jaffa","Christian colonists led by George Adams","They brought prefabricated wooden houses with them, and a few still stand in Tel Aviv.","American–German Colony"],
+[1867,"Mark Twain tours the Holy Land","American author on a steamship excursion","His grumpy, funny account of the trip, The Innocents Abroad, became one of his best-selling books.","The Innocents Abroad"],
+[1870,"Mikveh Israel opens","The first modern Jewish farming school in the country","Theodor Herzl met Kaiser Wilhelm II at the school in 1898.","Mikveh Israel"],
+[1874,"Mea Shearim is founded","Jerusalem neighbourhood outside the Old City","Its name comes from the Genesis verse about Isaac reaping a hundredfold.","Mea Shearim"],
+[1878,"Petah Tikva is founded","The 'mother of the moshavot'","Its name, 'Opening of Hope', is taken from the Book of Hosea.","Petah Tikva"],
+[1881,"Eliezer Ben-Yehuda settles in Jerusalem","The man who revived spoken Hebrew","He raised his son to hear only Hebrew, making him the first native speaker of the modern language.","Eliezer Ben-Yehuda"],
+[1882,"Rishon LeZion is founded","Now one of Israel's largest cities","Its settlers came from the Russian Empire, and Baron Edmond de Rothschild soon stepped in to help them.","Rishon LeZion"],
+[1882,"Zikhron Ya'akov is founded","Hilltop town at the southern end of Mount Carmel","Baron Edmond de Rothschild renamed it in memory of his father, James, or Ya'akov in Hebrew.","Zikhron Ya'akov"],
+[1882,"Carmel Winery is founded","Backed by Baron Edmond de Rothschild","David Ben-Gurion and Levi Eshkol both worked there before becoming prime minister.","Carmel Winery"],
+[1883,"Ness Ziona is founded","Town between Rishon LeZion and Rehovot","A blue and white flag raised here in 1891 became a model for the Zionist movement's flag.","Ness Ziona"],
+[1886,"David Ben-Gurion is born","Israel's first prime minister","He was born David Grün in Płońsk, in what is now Poland.","David Ben-Gurion"],
+[1887,"Neve Tzedek is founded","Jewish neighbourhood outside Jaffa","It is older than Tel Aviv itself, which later grew up around it.","Neve Tzedek"],
+[1890,"Rehovot is founded","Town south of Tel Aviv","It later became home to the Weizmann Institute of Science.","Rehovot"],
+[1891,"Hadera is founded","Town midway between Tel Aviv and Haifa","Malaria from the nearby swamps killed 210 of its first 540 residents.","Hadera"],
+[1892,"The Jaffa–Jerusalem railway opens","The country's first railway line","The ride through the hills took roughly four hours.","Jaffa–Jerusalem railway"],
+[1892,"The future National Library opens in Jerusalem","Started by the B'nai B'rith organisation","Today it holds over 5 million books, plus Isaac Newton's own notes on the end of days.","National Library of Israel"],
+[1896,"Herzl publishes The Jewish State","The pamphlet that launched political Zionism","Its German title was Der Judenstaat. Herzl was a Vienna journalist at the time.","Der Judenstaat"],
+[1896,"Metula is founded","Israel's northernmost town","It sits 520 metres up on the Lebanese border and sometimes gets snow.","Metula"],
+[1897,"The First Zionist Congress meets","Herzl gathers delegates in Basel","Herzl wrote in his diary: 'At Basel I founded the Jewish State.'","First Zionist Congress"],
+[1898,"Golda Meir is born","Israel's first woman prime minister","Born in Kyiv, she grew up in Milwaukee, Wisconsin.","Golda Meir"],
+[1898,"Kaiser Wilhelm II visits Jerusalem","The German emperor rides into the Old City","A stretch of wall by the Jaffa Gate was opened up so that he could enter in style.","Jaffa Gate"],
+[1899,"St. George's Cathedral is established in Jerusalem","Anglican church north of the Old City","It is a short walk from the Garden Tomb, a popular site for Protestant pilgrims.","St. George's Cathedral, Jerusalem"],
+[1901,"The Jewish National Fund is founded","Known for its blue collection boxes","It went on to plant well over 200 million trees.","Jewish National Fund"],
+[1902,"Herzl publishes Altneuland","His novel imagining a future Jewish society","The Hebrew translation was titled Tel Aviv, and the city took its name from it.","The Old New Land"],
+[1902,"The future Bank Leumi is founded in Jaffa","First called the Anglo-Palestine Company","Its parent company was set up in London by the Zionist movement.","Bank Leumi"],
+[1903,"The Zionist Congress debates the Uganda Plan","A British offer of land in East Africa","Despite the name, the land on offer was in what is now Kenya.","British Uganda Programme"],
+[1904,"Theodor Herzl dies","The founder of political Zionism, aged 44","He was buried in Vienna, and in 1949 his remains were moved to Mount Herzl in Jerusalem.","Theodor Herzl",1],
+[1905,"The Herzliya Hebrew Gymnasium is founded","The first Hebrew high school","Its landmark building was later knocked down to make way for the Shalom Meir Tower.","Herzliya Hebrew Gymnasium"],
+[1906,"The Bezalel art school is founded","Jerusalem's academy of arts and crafts","Founder Boris Schatz named it after the craftsman who built the biblical Tabernacle.","Bezalel Academy of Arts and Design"],
+[1906,"The Maccabi Tel Aviv sports club is founded","It began life in Jaffa","The club is older than the city it is named for.","Maccabi Tel Aviv F.C."],
+[1909,"Tel Aviv is founded","Families draw lots for plots on the dunes","The lottery was held with seashells: names on one set, plot numbers on the other.","Tel Aviv"],
+[1910,"Degania, the first kibbutz, is established","A commune beside the Sea of Galilee","Moshe Dayan was one of the first children born there.","Degania Alef"],
+[1912,"The Technion's cornerstone is laid","Haifa's institute of technology","Teaching only began in the 1920s, after a fierce public row over teaching in German or Hebrew.","Technion – Israel Institute of Technology"],
+[1913,"The Hebrew Reali School is founded in Haifa","Founded by Arthur Biram","Its motto, 'And walk humbly', comes from the Book of Micah.","Hebrew Reali School"],
+[1914,"Tel Aviv's first cinema, the Eden, opens","A silent film theatre in Neve Tzedek","An orchestra played along with the films, and its generator lit up the streets around it.","Eden Cinema"],
+[1915,"A giant locust swarm strips the country bare","A plague during the First World War","The authorities ordered men to collect locust eggs by the kilo.","1915 Ottoman Syria locust infestation"],
+[1917,"The Balfour Declaration is issued","Britain backs a 'national home for the Jewish people'","The whole declaration is a short letter addressed to Lord Rothschild.","Balfour Declaration"],
+[1917,"General Allenby enters Jerusalem","The end of four centuries of Ottoman rule there","He got off his horse and walked in through the Jaffa Gate as a sign of respect.","Battle of Jerusalem"],
+[1918,"British forces win the Battle of Megiddo","General Allenby's last big offensive against the Ottomans","Very little fighting happened at Megiddo itself. Allenby chose the name for its biblical ring.","Battle of Megiddo (1918)"],
+[1920,"The Haganah is founded","The underground defence force","It later formed the core of the Israel Defense Forces.","Haganah"],
+[1920,"The Histadrut is founded","The national labour federation","David Ben-Gurion was elected its secretary the following year.","Histadrut"],
+[1920,"Tel Hai is attacked and Joseph Trumpeldor is killed","A battle in the Upper Galilee","A statue of a roaring lion stands there in memory of the eight Jewish defenders.","Battle of Tel Hai",1],
+[1921,"Nahalal, the first moshav, is founded","A farming village in the Jezreel Valley","Architect Richard Kauffmann laid it out as a perfect circle.","Nahalal"],
+[1922,"The League of Nations approves the British Mandate","Formal approval of British rule in Palestine","The Mandate formally ended in May 1948.","Mandate for Palestine"],
+[1923,"Albert Einstein visits Palestine","The physicist's only trip to the country","He gave a lecture on Mount Scopus and opened it with a sentence in Hebrew.","Albert Einstein"],
+[1923,"Jabotinsky founds the Betar youth movement","It began in Riga, Latvia","The name recalls both the last fortress of the Bar Kokhba revolt and Joseph Trumpeldor.","Betar"],
+[1924,"Bnei Brak is founded","Started by Hasidic families from Poland","It began as a farming village and is now Israel's most crowded city.","Bnei Brak"],
+[1924,"Herzliya is founded","Seaside city north of Tel Aviv","Named after Theodor Herzl, it grew from a farming village into a high-tech centre.","Herzliya"],
+[1925,"The Hebrew University opens","On Jerusalem's Mount Scopus","Einstein and Freud both sat on its first Board of Governors.","Hebrew University of Jerusalem"],
+[1925,"Modern Afula is founded","The 'capital of the Valley'","The name may come from an old Hebrew word for a fortified tower.","Afula"],
+[1926,"Tnuva is founded","A company best known for milk and cheese","Kibbutzim and moshavim owned it for decades. It is now controlled by a Chinese company.","Tnuva"],
+[1928,"The country's football association is founded","It ran the game under the British Mandate","It joined FIFA the following year.","Israel Football Association"],
+[1929,"Netanya is founded","Beach city between Tel Aviv and Haifa","It is named after Nathan Straus, co-owner of Macy's department store in New York.","Netanya"],
+[1931,"The King David Hotel opens in Jerusalem","A landmark of pink limestone","It was founded by Ezra Mosseri, a Jewish banker from Egypt.","King David Hotel"],
+[1932,"The first Maccabiah Games are held","The 'Jewish Olympics'","The Games were the dream of Yosef Yekutieli, who promoted them with motorcycle tours of Europe.","Maccabiah Games"],
+[1932,"The Palestine Post prints its first issue","Today it is The Jerusalem Post","It took its present name in 1950.","The Jerusalem Post"],
+[1933,"The Port of Haifa opens","The deep-water harbour in the north","It overtook Jaffa, where passengers had to be rowed ashore.","Port of Haifa"],
+[1933,"The Egged bus company is founded","For decades, Israel's biggest bus operator","The poet Bialik suggested the name, which means 'union' or 'bundle'.","Egged (company)"],
+[1934,"The Weizmann Institute begins as the Sieff Institute","Science campus in Rehovot","Its founder, the chemist Chaim Weizmann, became Israel's first president.","Weizmann Institute of Science"],
+[1935,"Oil from Iraq starts flowing to Haifa by pipeline","The pipe came from the fields around Kirkuk","After the 1948 war the line to Haifa was cut off and later abandoned.","Kirkuk–Haifa oil pipeline"],
+[1936,"The future Israel Philharmonic gives its first concert","An orchestra of musicians who had fled Europe","Arturo Toscanini conducted, and refused a fee.","Israel Philharmonic Orchestra"],
+[1936,"The Arab Revolt begins","An uprising against British rule and Jewish immigration","It opened with a general strike that lasted about six months.","1936–1939 Arab revolt in Palestine",1],
+[1936,"Tel Aviv Port opens","A rival to the harbour in Jaffa","Today the old port is a boardwalk of restaurants and shops.","Tel Aviv Port"],
+[1936,"The Hebrew radio station Kol Yerushalayim goes on air","Part of the British-run broadcasting service","The same service also broadcast in Arabic and English, through a transmitter in Ramallah.","Palestine Broadcasting Service"],
+[1937,"The Peel Commission proposes partition","A British plan for two states","It was the first official proposal to divide the land.","Peel Commission"],
+[1938,"Dizengoff Square is inaugurated","Tel Aviv's famous round plaza","It is named after Zina Dizengoff, the wife of the city's first mayor.","Dizengoff Square"],
+[1939,"Britain issues the White Paper","A policy sharply limiting Jewish immigration","It capped Jewish immigration at 75,000 people over five years.","White Paper of 1939",1],
+[1939,"Yedioth Ahronoth is founded","One of Israel's biggest newspapers","In 1948 most of its staff walked out and started a rival, Maariv.","Yedioth Ahronoth"],
+[1941,"The Palmach is established","The Haganah's elite strike force","Yitzhak Rabin was among its commanders.","Palmach"],
+[1944,"The Jewish Brigade is formed","A Jewish unit in the British Army","It fought in Italy, then helped survivors reach Palestine.","Jewish Brigade"],
+[1944,"The Cameri Theatre is founded","One of Tel Aviv's leading theatres","Its play He Walked Through the Fields opened two weeks after Israel was founded.","Cameri Theatre"],
+[1946,"Eleven settlements go up in the Negev overnight","A race to put points on the map","They went up right after Yom Kippur, on a single night.","11 points in the Negev"],
+[1947,"The refugee ship Exodus is turned back","It carried about 4,500 Holocaust survivors","Its passengers were returned to Europe, to worldwide outrage.","SS Exodus",1],
+[1947,"The UN votes for the Partition Plan","A plan for a Jewish state and an Arab state","The vote was 33 to 13. Jewish leaders accepted the plan and Arab leaders rejected it.","United Nations Partition Plan for Palestine"],
+[1948,"The State of Israel is declared","Ben-Gurion reads the Declaration of Independence","The ceremony was held in the Tel Aviv Museum of Art and lasted 32 minutes.","Israeli Declaration of Independence"],
+[1948,"The Israel Defense Forces are founded","The army is created in wartime","The order creating it was signed twelve days after independence.","Israel Defense Forces"],
+[1948,"El Al is founded","The national airline","Its first flight brought Chaim Weizmann home from Geneva.","El Al"],
+[1948,"Arab armies invade in the War of Independence","Egypt, Jordan, Syria and Iraq sent in troops","Fighting inside the country had started in late 1947, right after the UN partition vote.","1948 Arab–Israeli War",1],
+[1949,"The first Knesset is elected","Israelis vote for the first time","It was elected as a Constituent Assembly, then renamed itself the Knesset.","1949 Israeli Constituent Assembly election"],
+[1949,"Israel signs armistice agreements with its neighbours","The end of the first Arab–Israeli war","By then some 700,000 Palestinians had fled or been expelled. Palestinians call it the Nakba.","1949 Armistice Agreements",1],
+[1949,"Soldiers raise the Ink Flag at Eilat","The hand-drawn flag at the Red Sea","With no flag to hand, they drew one on a bedsheet in ink.","Ink Flag"],
+[1949,"Israel joins the United Nations","It becomes the 59th member state","Its first application, in 1948, had been turned down.","Israel and the United Nations"],
+[1949,"Benjamin Netanyahu is born","Israel's longest-serving prime minister","Born in Tel Aviv, he was the first prime minister born after the state was founded.","Benjamin Netanyahu"],
+[1950,"The Law of Return is passed","The right of Jews to immigrate to Israel","A 1970 amendment widened it to children and grandchildren of Jews.","Law of Return"],
+[1950,"Goldstar beer is introduced","An amber Israeli lager","It was first sold as 'Goldstar Eagle', a sister to the older Nesher beer.","Goldstar (beer)"],
+[1951,"Work begins to drain Lake Hula","The great swamp of the Galilee","The damage to nature was so great that part of it was later flooded again.","Lake Hula"],
+[1951,"The airlift of Iraq's Jews begins","Named after the biblical leaders Ezra and Nehemiah","It brought more than 120,000 people to Israel, at first by way of Cyprus.","Operation Ezra and Nehemiah"],
+[1952,"Albert Einstein is offered the presidency of Israel","He says no","He replied that he was both 'saddened and ashamed' that he could not accept.","Chaim Weizmann"],
+[1952,"Israel and West Germany sign the Reparations Agreement","Payments after the Holocaust","The debate brought furious crowds to the Knesset, led by Menachem Begin.","Reparations Agreement between Israel and West Germany",1],
+[1952,"Israel competes in its first Olympics","The Helsinki Games","It sent 25 athletes, who competed in 5 sports.","Israel at the 1952 Summer Olympics"],
+[1953,"Yad Vashem is established","Israel's Holocaust memorial","Its name, from the Book of Isaiah, means 'a monument and a name'.","Yad Vashem",1],
+[1953,"The Academy of the Hebrew Language is created","The body that coins new Hebrew words","It carries on the work of Eliezer Ben-Yehuda's Language Committee.","Academy of the Hebrew Language"],
+[1954,"The Bank of Israel is founded","The country's central bank","Before that, Bank Leumi issued the banknotes.","Bank of Israel"],
+[1954,"The Israeli army starts using the Uzi","A famous Israeli submachine gun","Its designer, Uziel Gal, asked for it not to be named after him.","Uzi"],
+[1955,"Oil is struck at Heletz","Israel's first oil field","Hopes of an oil boom faded, as the field turned out to be small.","Heletz"],
+[1955,"Bar-Ilan University opens","The university in Ramat Gan","It is named after the religious Zionist leader Rabbi Meir Bar-Ilan.","Bar-Ilan University"],
+[1956,"The Suez Crisis breaks out","Israel, Britain and France against Egypt","Israelis call it the Sinai War or Operation Kadesh.","Suez Crisis"],
+[1956,"Tel Aviv University is founded","Now Israel's largest university","Its campus is in Ramat Aviv, in the north of the city.","Tel Aviv University"],
+[1956,"Ashdod is founded","Port city on the southern coast","Ancient Ashdod nearby was one of the five main cities of the Philistines.","Ashdod"],
+[1957,"The Mann Auditorium opens","The Philharmonic's concert hall in Tel Aviv","Leonard Bernstein conducted the opening concert, with Arthur Rubinstein at the piano.","Charles Bronfman Auditorium"],
+[1957,"Israel recognises the Druze as a separate religious community","A community centred in the Galilee and on Mount Carmel","The prophet they honour most is Jethro, Moses' father-in-law.","Druze in Israel"],
+[1959,"The Carmelit starts running","Haifa's underground funicular","It is one of the shortest underground lines in the world.","Carmelit"],
+[1960,"Israeli agents capture Adolf Eichmann in Argentina","A leading organiser of the Holocaust","He was living as 'Ricardo Klement', and was flown out in secret on an El Al plane.","Adolf Eichmann",1],
+[1961,"Adolf Eichmann goes on trial in Jerusalem","The Holocaust organiser captured in Argentina","The trial was filmed and shown around the world.","Eichmann trial",1],
+[1961,"Israel launches its first rocket, Shavit 2","A small rocket for weather research","'Shavit' means comet. The name was later reused for the rockets that carry Israel's satellites.","Shavit 2"],
+[1962,"Arad is founded","Desert town above the Dead Sea","Its clean, dry air draws people with asthma from around the world.","Arad, Israel"],
+[1963,"The great excavation of Masada begins","Herod's fortress above the Dead Sea","Yigael Yadin led it, with thousands of volunteers from many countries.","Masada"],
+[1964,"Israel wins football's Asian Cup","A home tournament","It remains the national team's only major title.","1964 AFC Asian Cup"],
+[1964,"The National Water Carrier is completed","The pipeline from the Galilee to the south","It runs for about 130 kilometres through pipes, canals and tunnels.","National Water Carrier of Israel"],
+[1964,"Bamba goes on sale","The peanut-flavoured puff","The first version was cheese-flavoured, and it flopped.","Bamba (snack)"],
+[1964,"The film Sallah Shabati is released","Ephraim Kishon's comedy about new immigrants","It starred Topol and was the first Israeli film nominated for an Oscar for foreign film.","Sallah Shabati"],
+[1965,"The Israel Museum opens","Home of the Dead Sea Scrolls","The white dome over the scrolls copies the lids of the jars they were found in.","Israel Museum"],
+[1965,"The Shalom Meir Tower is completed","Tel Aviv's first skyscraper","At the time it was among the tallest buildings in the Middle East.","Shalom Meir Tower"],
+[1965,"Netafim is founded","The drip-irrigation company","It began at Kibbutz Hatzerim with inventor Simcha Blass, who had noticed a tree thriving beside a leaking pipe.","Netafim"],
+[1966,"The Knesset moves into its present building","Israel's parliament in Givat Ram","James de Rothschild left the money for it, and Marc Chagall made its tapestries.","Knesset"],
+[1966,"S. Y. Agnon wins the Nobel Prize in Literature","Israel's first Nobel laureate","He shared it with the poet Nelly Sachs.","Shmuel Yosef Agnon"],
+[1967,"The Six-Day War is fought","Israel against Egypt, Jordan and Syria","Israel captured the West Bank, Gaza, Sinai and the Golan Heights.","Six-Day War"],
+[1967,"'Jerusalem of Gold' is first performed","Naomi Shemer's song","Shuli Natan sang it at a festival three weeks before the Six-Day War.","Jerusalem of Gold"],
+[1968,"Israeli television begins general broadcasts","The first public channel","An Independence Day military parade was among its first big broadcasts.","Israeli Broadcasting Authority"],
+[1969,"Golda Meir becomes prime minister","The first woman to lead the country","She took over after the sudden death of Levi Eshkol.","Golda Meir"],
+[1969,"The missile boats slip out of Cherbourg","A Christmas Eve naval escape from France","Five boats that France had embargoed sailed over 3,000 miles to Haifa.","Cherbourg Project"],
+[1970,"Israel plays at the football World Cup","Its only appearance, in Mexico","Mordechai Spiegler scored Israel's only World Cup goal, against Sweden.","Israel national football team"],
+[1973,"The Yom Kippur War breaks out","A surprise attack by Egypt and Syria","It began on the holiest day of the Jewish year, when the roads were empty.","Yom Kippur War",1],
+[1973,"Israel makes its Eurovision debut","Ilanit sings 'Ey Sham'","It was the first country from outside Europe to take part.","Israel in the Eurovision Song Contest"],
+[1973,"The band Kaveret is formed","Danny Sanderson, Gidi Gov and friends","The members met in an army band, and went on to sing for Israel at Eurovision.","Kaveret"],
+[1974,"Yitzhak Rabin first becomes prime minister","He took over from Golda Meir","He was the first prime minister born in the country.","Yitzhak Rabin"],
+[1976,"Commandos rescue hostages at Entebbe","The raid on an airport in Uganda","The assault commander, Yonatan Netanyahu, was killed. His brother later became prime minister.","Entebbe raid"],
+[1977,"Menachem Begin wins his first election","The upset that ended Labour's long rule","TV anchor Haim Yavin announced it with one word that stuck: 'mahapach'.","1977 Israeli legislative election"],
+[1977,"Maccabi Tel Aviv first wins basketball's European Cup","A first for an Israeli club","After beating CSKA Moscow, Tal Brody declared: 'We are on the map!'","Maccabi Tel Aviv B.C."],
+[1977,"Anwar Sadat visits Jerusalem","Egypt's president addresses the Knesset","He was the first Arab leader to make an official visit to Israel.","Anwar Sadat"],
+[1978,"'A-Ba-Ni-Bi' wins Eurovision","Israel's first win","Its chorus is in 'Bet language', a Hebrew children's code.","A-Ba-Ni-Bi"],
+[1978,"The Camp David Accords are signed","Begin, Sadat and Jimmy Carter","They were hammered out over about 12 days of secret talks.","Camp David Accords"],
+[1979,"'Hallelujah' wins Eurovision","Milk and Honey sing on home ground","The contest was held in Jerusalem, and Israel won for the second year running.","Hallelujah (Milk and Honey song)"],
+[1979,"Israel and Egypt sign a peace treaty","The White House lawn, in March","It was Israel's first peace treaty with an Arab country.","Egypt–Israel peace treaty"],
+[1979,"The Merkava tank enters service","Israel's home-built tank, whose name means 'chariot'","Unlike most tanks, its engine is at the front, to help protect the crew.","Merkava"],
+[1980,"The shekel replaces the lira","A new name for the money","One shekel was worth ten lirot.","Old Israeli shekel"],
+[1980,"The Knesset passes the Jerusalem Law","It declares the city Israel's capital","The UN Security Council called it 'null and void' and asked countries to move their embassies out.","Jerusalem Law"],
+[1981,"Israel bombs Iraq's Osirak reactor","A long-range air raid","One of the pilots, Ilan Ramon, later became Israel's first astronaut.","Operation Opera"],
+[1982,"Israel completes its withdrawal from Sinai","Handing the peninsula back to Egypt","The resort of Taba stayed in dispute until it was returned in 1989.","Sinai Peninsula"],
+[1982,"The first Lebanon War begins","Israel invades its northern neighbour","Israeli troops stayed in southern Lebanon until 2000.","1982 Lebanon War",1],
+[1983,"Israel's bank shares collapse","The stock crisis that shook the economy","The government ended up taking over the country's biggest banks.","1983 Israel bank stock crisis"],
+[1984,"Operation Moses begins","The secret airlift of Ethiopian Jews from Sudan","About 8,000 people were flown out before news leaks stopped it.","Operation Moses"],
+[1985,"The new shekel is introduced","The currency still in use today","It swapped 1,000 old shekels for one new one, after runaway inflation.","Israeli new shekel"],
+[1985,"Israel and the US sign a free trade agreement","It cut customs duties between the two countries","It was the first free trade agreement the United States ever made.","Israel–United States Free Trade Agreement"],
+[1986,"Natan Sharansky is freed and reaches Israel","The famous Soviet 'refusenik'","He crossed a bridge in Berlin, zigzagging because the guards had told him to walk straight.","Natan Sharansky"],
+[1987,"The First Intifada begins","The Palestinian uprising","It lasted until the early 1990s and helped lead to the Oslo talks.","First Intifada",1],
+[1987,"Israel scraps the Lavi fighter jet","A home-grown warplane","The cabinet killed the project by a single vote.","IAI Lavi"],
+[1988,"Israel launches its first satellite","Ofek-1","It was sent up westward, against the Earth's spin, to avoid flying over neighbouring countries.","Ofeq"],
+[1991,"Iraqi Scud missiles hit Israel","The Gulf War","Families sat in sealed rooms wearing gas masks.","Gulf War",1],
+[1991,"Operation Solomon airlifts Ethiopia's Jews","Over 14,000 people in 36 hours","One jumbo jet carried more than 1,000 passengers, a world record.","Operation Solomon"],
+[1992,"Israel wins its first Olympic medal","Judoka Yael Arad","She won silver in Barcelona, and Oren Smadja took bronze a day later.","Yael Arad"],
+[1993,"Rabin and Arafat shake hands on the Oslo Accords","The White House lawn, in September","Secret talks in Norway had paved the way.","Oslo Accords"],
+[1993,"Channel 2 begins regular broadcasts","Israel's first commercial TV channel","It was split into two separate channels in 2017.","Channel 2 (Israeli TV channel)"],
+[1993,"Jerusalem's Biblical Zoo opens at its present home","In the Malha valley","Zoologist Aharon Shulov founded it to gather the animals named in the Bible.","Jerusalem Biblical Zoo"],
+[1994,"Israel and Jordan sign a peace treaty","Rabin and King Hussein","It was signed at a desert border crossing in the Arava.","Israel–Jordan peace treaty"],
+[1994,"Rabin, Peres and Arafat win the Nobel Peace Prize","Awarded for the Oslo Accords","Rabin and Peres had been rivals inside the Labor Party for years.","Nobel Peace Prize"],
+[1995,"Yitzhak Rabin is assassinated","After a peace rally in Tel Aviv","The square where the rally was held now carries his name.","Assassination of Yitzhak Rabin",1],
+[1996,"ICQ is launched","The chat program that went 'uh-oh!'","The name is a play on 'I seek you'. AOL bought its maker, Mirabilis, in 1998.","ICQ"],
+[1996,"Benjamin Netanyahu wins his first election","He narrowly beat Shimon Peres","Exit polls had Peres ahead, so people said they 'went to sleep with Peres and woke up with Netanyahu'.","1996 Israeli general election"],
+[1997,"The Helicopter Disaster, Ason HaMasokim, takes place","Two aircraft carrying soldiers to Lebanon collided","All 73 soldiers on board were killed. Their memorial has 73 stones around a pool.","1997 Israeli helicopter disaster",1],
+[1998,"Dana International wins Eurovision","The song is 'Diva'","She was the contest's first transgender winner.","Dana International"],
+[1999,"Rana Raslan becomes the first Arab Miss Israel","A model from Haifa","The pageant has since ended, so she is still the only Arab winner.","Rana Raslan"],
+[1999,"Ehud Barak is elected prime minister","He beat Benjamin Netanyahu","He won 56% of the vote after promising to pull the army out of Lebanon.","1999 Israeli general election"],
+[2000,"Israel withdraws from southern Lebanon","After 18 years","Prime Minister Ehud Barak had promised it in his election campaign.","South Lebanon conflict (1985–2000)"],
+[2000,"M-Systems launches the DiskOnKey flash drive","An early USB stick, invented in Israel","The first model held just 8 megabytes, enough for about two songs.","M-Systems"],
+[2002,"Daniel Kahneman wins the Nobel Prize in Economics","The psychologist of decision-making","He wrote Thinking, Fast and Slow, and said he had never taken an economics course.","Daniel Kahneman"],
+[2003,"Ilan Ramon becomes the first Israeli in space","Aboard the shuttle Columbia","He carried a drawing by Petr Ginz, a boy murdered in Auschwitz. The crew died on re-entry.","Ilan Ramon",1],
+[2003,"Eretz Nehederet first airs","TV satire whose name means 'A Wonderful Country'","Inspired partly by Saturday Night Live, it is one of Israel's longest-running scripted shows.","Eretz Nehederet"],
+[2004,"Israel wins its first Olympic gold medal","Windsurfer Gal Fridman","His first name means 'wave' in Hebrew.","Gal Fridman"],
+[2005,"Israel withdraws from the Gaza Strip","The 'disengagement'","All 21 settlements in Gaza were evacuated.","Israeli disengagement from the Gaza Strip"],
+[2006,"The Second Lebanon War is fought","34 days against Hezbollah","It ended with UN Security Council Resolution 1701.","2006 Lebanon War",1],
+[2006,"Ariel Sharon suffers the stroke that ends his time in office","Ehud Olmert took over from him","He had left Likud to start a new party, Kadima, only weeks earlier.","Ariel Sharon",1],
+[2006,"Gilad Shalit is captured","A young soldier taken into Gaza","The raiders crossed the border through a 300-metre tunnel. He was held for over five years.","2006 Gaza cross-border raid",1],
+[2007,"Shimon Peres becomes president","The elder statesman at 83","When he retired in 2014, he was the world's oldest head of state.","Shimon Peres"],
+[2008,"Jerusalem's Chords Bridge opens","The harp-like bridge at the city entrance","It was designed by the Spanish architect Santiago Calatrava.","Chords Bridge"],
+[2009,"Ada Yonath wins the Nobel Prize in Chemistry","She mapped the ribosome","She was the first Israeli woman to win a Nobel Prize.","Ada Yonath"],
+[2010,"Israel joins the OECD","The club of developed economies","Chile, Slovenia and Estonia joined the same year.","OECD"],
+[2011,"Gilad Shalit is freed","A soldier held in Gaza for over five years","He was exchanged for 1,027 prisoners.","Gilad Shalit"],
+[2011,"Tents fill Rothschild Boulevard","The social-justice protests","It started with one woman, Daphni Leef, who had lost her flat.","2011 Israeli social justice protests"],
+[2011,"Jerusalem's light rail starts running","The first modern tram in Israel","Its Red Line opened years late, partly because of archaeological finds.","Jerusalem Light Rail"],
+[2011,"Iron Dome makes its first interception","The rocket-defence system","It shot down a rocket fired at Ashkelon.","Iron Dome"],
+[2013,"Google buys Waze","The traffic app born in Israel","The price was reported at more than a billion dollars.","Waze"],
+[2015,"Fauda premieres","The undercover-unit TV thriller","Its title means 'chaos' in Arabic.","Fauda"],
+[2016,"Shimon Peres dies","Former president and prime minister, aged 93","His career in politics lasted about 70 years and took him through five parties.","Shimon Peres",1],
+[2017,"Gal Gadot stars in Wonder Woman","The superhero blockbuster","She was Miss Israel in 2004.","Wonder Woman (2017 film)"],
+[2017,"Intel buys Mobileye","The driver-assistance company from Jerusalem","At about $15 billion, it was Israel's biggest tech sale at the time.","Mobileye"],
+[2018,"Netta wins Eurovision with 'Toy'","The song with the chicken clucks","It was Israel's fourth win, and brought the contest to Tel Aviv.","Netta (singer)"],
+[2019,"The Beresheet lander crashes on the Moon","Israel's first Moon mission","It made Israel the seventh country to orbit the Moon.","Beresheet"],
+[2019,"Tel Aviv hosts Eurovision","It followed Netta's win with 'Toy'","The Netherlands won with 'Arcade', and Madonna sang as a guest.","Eurovision Song Contest 2019"],
+[2019,"Ramon Airport opens near Eilat","It replaced the airport in the middle of the city","It is named after astronaut Ilan Ramon and his son Assaf, a fighter pilot.","Ramon Airport"],
+[2020,"The Abraham Accords are signed","Israel, the UAE and Bahrain","Morocco joined later the same year.","Abraham Accords"],
+[2020,"Israel confirms its first Covid case","A passenger back from a cruise ship","She had been in quarantine on the Diamond Princess in Japan.","COVID-19 pandemic in Israel",1],
+[2021,"Artem Dolgopyat wins Olympic gold","The gymnast's floor exercise","It was only Israel's second gold ever, and the first in gymnastics.","Artem Dolgopyat"],
+[2021,"Naftali Bennett becomes prime minister","He took over from Benjamin Netanyahu","Before politics he co-founded Cyota, a tech company sold for $145 million.","Naftali Bennett"],
+[2022,"Israel and Lebanon agree a maritime border","A gas-field deal between enemies","The United States mediated, as the two countries have no diplomatic ties.","Israeli–Lebanese maritime border dispute"],
+[2023,"Mass protests erupt over the judicial overhaul","Weekly crowds on Kaplan Street","They went on for 39 weeks, one of the longest protest movements in Israel's history.","2023 Israeli judicial reform protests"],
+[2023,"Tel Aviv's Red Line light rail opens","Partly underground","Ideas for a Tel Aviv metro had been around for decades.","Tel Aviv Light Rail"],
+[2023,"The Iron Swords War begins","Israel's war with Hamas in Gaza","It began with the Hamas attack of October 7, when 251 people were taken hostage.","Gaza war",1],
+[2024,"Israel wins a record seven Olympic medals","The Paris Games","Windsurfer Tom Reuveny took the only gold.","Israel at the 2024 Summer Olympics"],
+[2025,"Israel launches Operation Rising Lion against Iran","Its targets included Iran's nuclear sites","The fighting lasted 12 days. The operation's Hebrew name, Am KeLavi, comes from the Book of Numbers.","Twelve-Day War",1]
+];
+if (typeof module !== "undefined") module.exports = EVENTS;
+</script>
+<script>
+// Hebrew for every moment in events.js, matched by its English text:
+// "English text": [text that finishes with "בשנת…", hint, fact, Hebrew Wikipedia article]
+const HEBREW = {
+"Mishkenot Sha'ananim is built":["שכונת משכנות שאננים נבנתה", "השכונה היהודית הראשונה מחוץ לחומות העיר העתיקה בירושלים", "הבנייה מומנה מעיזבונו של יהודה טורא, נדבן אמריקאי מניו אורלינס.", "משכנות שאננים"],
+"Jerusalem's first Hebrew newspaper, HaLevanon, is printed":["העיתון העברי הראשון בירושלים, \"הלבנון\", יצא לאור", "נקרא על שם ארץ הארזים", "השלטונות העות'מאניים סגרו אותו עוד בשנתו הראשונה, ובהמשך הוא נדד לפריז, למיינץ וללונדון.", "הלבנון"],
+"American settlers from Maine land in Jaffa":["מתיישבים אמריקאים ממדינת מיין הגיעו ליפו", "נוצרים בהנהגת ג'ורג' אדמס", "הם הביאו איתם בתי עץ טרומיים, וכמה מהם עומדים בתל אביב עד היום.", "המושבה האמריקאית-גרמנית ביפו"],
+"Mark Twain tours the Holy Land":["מארק טוויין סייר בארץ הקודש", "סופר אמריקאי בהפלגת תענוגות", "הספר הרטנוני והמצחיק שכתב על המסע היה לאחד מרבי המכר הגדולים שלו.", "מסע תענוגות לארץ הקודש"],
+"Mikveh Israel opens":["מקוה ישראל נפתחה", "בית הספר החקלאי היהודי המודרני הראשון בארץ", "בנימין זאב הרצל פגש כאן את הקיסר וילהלם השני ב-1898.", "מקוה ישראל"],
+"Mea Shearim is founded":["שכונת מאה שערים נוסדה", "שכונה ירושלמית מחוץ לעיר העתיקה", "השם לקוח מהפסוק בבראשית על יצחק שזרע ומצא מאה שערים.", "מאה שערים"],
+"Petah Tikva is founded":["פתח תקווה נוסדה", "\"אם המושבות\"", "השם לקוח מספר הושע: \"ואת עמק עכור לפתח תקווה\".", "פתח תקווה"],
+"Eliezer Ben-Yehuda settles in Jerusalem":["אליעזר בן-יהודה השתקע בירושלים", "מחיה הדיבור העברי", "הוא גידל את בנו כך שישמע רק עברית, והבן היה לדובר הילידי הראשון של השפה המודרנית.", "אליעזר בן-יהודה"],
+"Rishon LeZion is founded":["ראשון לציון נוסדה", "היום אחת הערים הגדולות בישראל", "המייסדים באו מהאימפריה הרוסית, והברון אדמונד דה רוטשילד נחלץ במהרה לעזרתם.", "ראשון לציון"],
+"Zikhron Ya'akov is founded":["זכרון יעקב נוסדה", "מושבה בקצה הדרומי של הכרמל", "הברון אדמונד דה רוטשילד קרא לה על שם אביו, ג'יימס, ובעברית יעקב.", "זכרון יעקב"],
+"Carmel Winery is founded":["יקבי כרמל נוסדו", "בתמיכת הברון אדמונד דה רוטשילד", "דוד בן-גוריון ולוי אשכול עבדו שם שניהם לפני שהיו לראשי ממשלה.", "יקבי כרמל"],
+"Ness Ziona is founded":["נס ציונה נוסדה", "בין ראשון לציון לרחובות", "דגל כחול-לבן שהונף כאן ב-1891 היה הדגם לדגל התנועה הציונית.", "נס ציונה"],
+"David Ben-Gurion is born":["דוד בן-גוריון נולד", "ראש הממשלה הראשון של ישראל", "הוא נולד בשם דוד גרין בעיר פלונסק, היום בפולין.", "דוד בן-גוריון"],
+"Neve Tzedek is founded":["שכונת נווה צדק נוסדה", "שכונה יהודית מחוץ ליפו", "היא ותיקה יותר מתל אביב עצמה, שצמחה סביבה מאוחר יותר.", "נווה צדק"],
+"Rehovot is founded":["רחובות נוסדה", "עיר מדרום לתל אביב", "לימים קם בה מכון ויצמן למדע.", "רחובות"],
+"Hadera is founded":["חדרה נוסדה", "באמצע הדרך בין תל אביב לחיפה", "המלריה מהביצות הסמוכות הרגה 210 מ-540 תושביה הראשונים.", "חדרה"],
+"The Jaffa–Jerusalem railway opens":["מסילת הרכבת יפו–ירושלים נפתחה", "קו הרכבת הראשון בארץ", "הנסיעה דרך ההרים ארכה כארבע שעות.", "מסילת הרכבת יפו–ירושלים"],
+"The future National Library opens in Jerusalem":["הספרייה הלאומית לעתיד נפתחה בירושלים", "ביוזמת ארגון בני ברית", "היום יש בה יותר מ-5 מיליון ספרים, וגם רשימות של אייזק ניוטון על אחרית הימים.", "הספרייה הלאומית"],
+"Herzl publishes The Jewish State":["הרצל פרסם את \"מדינת היהודים\"", "החיבור שהניע את הציונות המדינית", "הספר נכתב בגרמנית, כשהרצל היה עיתונאי בווינה.", "מדינת היהודים"],
+"Metula is founded":["מטולה נוסדה", "היישוב הצפוני ביותר בישראל", "היא שוכנת בגובה 520 מטר על גבול לבנון, ולפעמים יורד בה שלג.", "מטולה"],
+"The First Zionist Congress meets":["הקונגרס הציוני הראשון התכנס", "הרצל כינס את הצירים בבזל", "הרצל כתב ביומנו: \"בבזל ייסדתי את מדינת היהודים\".", "הקונגרס הציוני העולמי הראשון"],
+"Golda Meir is born":["גולדה מאיר נולדה", "האישה הראשונה בראשות ממשלת ישראל", "היא נולדה בקייב וגדלה במילווקי שבוויסקונסין.", "גולדה מאיר"],
+"Kaiser Wilhelm II visits Jerusalem":["הקיסר וילהלם השני ביקר בירושלים", "קיסר גרמניה נכנס לעיר העתיקה ברכיבה", "קטע מהחומה ליד שער יפו נפרץ כדי שיוכל להיכנס ברוב הדר.", "שער יפו"],
+"St. George's Cathedral is established in Jerusalem":["קתדרלת סנט ג'ורג' נוסדה בירושלים", "כנסייה אנגליקנית מצפון לעיר העתיקה", "היא נמצאת במרחק הליכה קצר מגן הקבר, אתר אהוב על צליינים פרוטסטנטים.", "קתדרלת סנט ג'ורג'"],
+"The Jewish National Fund is founded":["קרן קיימת לישראל נוסדה", "מוכרת בזכות הקופסה הכחולה", "מאז היא נטעה הרבה יותר מ-200 מיליון עצים.", "קרן קיימת לישראל"],
+"Herzl publishes Altneuland":["הרצל פרסם את \"אלטנוילנד\"", "הרומן שבו דמיין חברה יהודית עתידית", "התרגום לעברית נקרא \"תל אביב\", ומשם קיבלה העיר את שמה.", "אלטנוילנד"],
+"The future Bank Leumi is founded in Jaffa":["בנק לאומי לעתיד נוסד ביפו", "נקרא בתחילה חברת אנגלו-פלשתינה", "חברת האם שלו הוקמה בלונדון בידי התנועה הציונית.", "בנק לאומי לישראל"],
+"The Zionist Congress debates the Uganda Plan":["הקונגרס הציוני דן בתוכנית אוגנדה", "הצעה בריטית לשטח במזרח אפריקה", "למרות השם, השטח שהוצע נמצא בקניה של ימינו.", "תוכנית אוגנדה"],
+"Theodor Herzl dies":["בנימין זאב הרצל נפטר", "חוזה המדינה, בן 44 במותו", "הוא נקבר בווינה, וב-1949 הועלו עצמותיו להר הרצל בירושלים.", "בנימין זאב הרצל"],
+"The Herzliya Hebrew Gymnasium is founded":["הגימנסיה העברית הרצליה נוסדה", "התיכון העברי הראשון", "הבניין המפורסם שלה נהרס, ובמקומו הוקם מגדל שלום מאיר.", "הגימנסיה העברית \"הרצליה\""],
+"The Bezalel art school is founded":["בית הספר לאמנות בצלאל נוסד", "האקדמיה הירושלמית לאמנות ולמלאכה", "המייסד בוריס שץ קרא לו על שם האומן המקראי שבנה את המשכן.", "בצלאל אקדמיה לאמנות ועיצוב ירושלים"],
+"The Maccabi Tel Aviv sports club is founded":["אגודת הספורט מכבי תל אביב נוסדה", "היא התחילה את דרכה ביפו", "המועדון ותיק יותר מהעיר שעל שמה הוא קרוי.", "מכבי תל אביב (כדורגל)"],
+"Tel Aviv is founded":["תל אביב נוסדה", "משפחות הגרילו מגרשים על החולות", "ההגרלה נערכה בצדפים: שמות על קבוצה אחת ומספרי מגרשים על השנייה.", "תל אביב-יפו"],
+"Degania, the first kibbutz, is established":["דגניה, הקיבוץ הראשון, הוקמה", "קבוצה שיתופית לחוף הכינרת", "משה דיין היה מהילדים הראשונים שנולדו בה.", "דגניה א'"],
+"The Technion's cornerstone is laid":["אבן הפינה של הטכניון הונחה", "המכון הטכנולוגי של חיפה", "הלימודים החלו רק בשנות העשרים, אחרי מאבק ציבורי סוער: ללמד בגרמנית או בעברית.", "הטכניון - מכון טכנולוגי לישראל"],
+"The Hebrew Reali School is founded in Haifa":["בית הספר הריאלי העברי בחיפה נוסד", "המייסד היה ארתור בירם", "סיסמת בית הספר, \"והצנע לכת\", לקוחה מספר מיכה.", "בית הספר הריאלי"],
+"Tel Aviv's first cinema, the Eden, opens":["קולנוע עדן, הראשון בתל אביב, נפתח", "אולם לסרטים אילמים בנווה צדק", "תזמורת ליוותה את הסרטים, והגנרטור שלו האיר גם את הרחובות הסמוכים.", "קולנוע עדן"],
+"A giant locust swarm strips the country bare":["נחיל ארבה עצום כילה את היבולים בארץ", "מכה בימי מלחמת העולם הראשונה", "השלטונות חייבו את הגברים לאסוף ביצי ארבה לפי משקל.", "מכת הארבה בארץ ישראל (1915)"],
+"The Balfour Declaration is issued":["הצהרת בלפור פורסמה", "בריטניה תמכה ב\"בית לאומי לעם היהודי\"", "ההצהרה כולה היא מכתב קצר אל הלורד רוטשילד.", "הצהרת בלפור"],
+"General Allenby enters Jerusalem":["הגנרל אלנבי נכנס לירושלים", "סופן של ארבע מאות שנות שלטון עות'מאני בעיר", "הוא ירד מסוסו ונכנס ברגל דרך שער יפו, כאות של כבוד.", "כיבוש ירושלים (1917)"],
+"British forces win the Battle of Megiddo":["הכוחות הבריטיים ניצחו בקרב מגידו", "המתקפה הגדולה האחרונה של גנרל אלנבי נגד העות'מאנים", "כמעט לא נלחמו במגידו עצמה. אלנבי בחר בשם בגלל הצליל התנ\"כי שלו.", "קרב מגידו"],
+"The Haganah is founded":["ההגנה נוסדה", "ארגון המגן המחתרתי", "לימים היא הייתה הבסיס לצבא ההגנה לישראל.", "ההגנה"],
+"The Histadrut is founded":["ההסתדרות נוסדה", "ארגון העובדים הארצי", "דוד בן-גוריון נבחר למזכיר ההסתדרות בשנה שלאחר מכן.", "הסתדרות העובדים הכללית החדשה"],
+"Tel Hai is attacked and Joseph Trumpeldor is killed":["תל חי הותקפה ויוסף טרומפלדור נהרג", "קרב בגליל העליון", "פסל של אריה שואג ניצב שם לזכר שמונת המגינים שנפלו.", "הקרב על תל חי"],
+"Nahalal, the first moshav, is founded":["נהלל, מושב העובדים הראשון, נוסד", "כפר חקלאי בעמק יזרעאל", "האדריכל ריכרד קאופמן תכנן אותו בצורת עיגול מושלם.", "נהלל"],
+"The League of Nations approves the British Mandate":["חבר הלאומים אישר את המנדט הבריטי", "אישור רשמי לשלטון הבריטי בארץ", "המנדט הסתיים רשמית במאי 1948.", "כתב המנדט"],
+"Albert Einstein visits Palestine":["אלברט איינשטיין ביקר בארץ ישראל", "ביקורו היחיד של הפיזיקאי בארץ", "הוא הרצה בהר הצופים ופתח במשפט בעברית.", "אלברט איינשטיין"],
+"Jabotinsky founds the Betar youth movement":["ז'בוטינסקי ייסד את תנועת הנוער בית\"ר", "התנועה נולדה בריגה שבלטביה", "השם מזכיר גם את המבצר האחרון של מרד בר כוכבא וגם את יוסף טרומפלדור.", "בית\"ר"],
+"Bnei Brak is founded":["בני ברק נוסדה", "ייסדו אותה משפחות חסידים מפולין", "היא התחילה ככפר חקלאי, והיום היא העיר הצפופה בישראל.", "בני ברק"],
+"Herzliya is founded":["הרצליה נוסדה", "עיר חוף מצפון לתל אביב", "היא נקראת על שם הרצל, וצמחה ממושבה חקלאית למרכז היי-טק.", "הרצליה"],
+"The Hebrew University opens":["האוניברסיטה העברית נפתחה", "על הר הצופים בירושלים", "איינשטיין ופרויד היו שניהם חברים בחבר הנאמנים הראשון שלה.", "האוניברסיטה העברית בירושלים"],
+"Modern Afula is founded":["עפולה המודרנית נוסדה", "\"בירת העמק\"", "ייתכן שהשם בא מהמילה העברית העתיקה \"עופל\", מגדל מבוצר.", "עפולה"],
+"Tnuva is founded":["תנובה נוסדה", "חברה שמוכרת בעיקר בזכות חלב וגבינות", "במשך עשרות שנים היא הייתה בבעלות קיבוצים ומושבים, והיום שולטת בה חברה סינית.", "תנובה"],
+"The country's football association is founded":["ההתאחדות לכדורגל נוסדה", "היא ניהלה את הכדורגל בארץ בימי המנדט", "היא הצטרפה לפיפ\"א בשנה שלאחר מכן.", "ההתאחדות לכדורגל בישראל"],
+"Netanya is founded":["נתניה נוסדה", "עיר חוף בין תל אביב לחיפה", "היא נקראת על שם נתן שטראוס, מבעלי כלבו מייסיז בניו יורק.", "נתניה"],
+"The King David Hotel opens in Jerusalem":["מלון המלך דוד נפתח בירושלים", "מבנה מפורסם מאבן ורדרדה", "ייסד אותו עזרא מוצרי, בנקאי יהודי ממצרים.", "מלון המלך דוד"],
+"The first Maccabiah Games are held":["המכבייה הראשונה נערכה", "\"האולימפיאדה היהודית\"", "המשחקים היו חלומו של יוסף יקותיאלי, שקידם אותם במסעות אופנועים באירופה.", "המכביה"],
+"The Palestine Post prints its first issue":["הגיליון הראשון של \"פלסטיין פוסט\" יצא לאור", "היום זהו ה\"ג'רוזלם פוסט\"", "את שמו הנוכחי קיבל העיתון ב-1950.", "ג'רוזלם פוסט"],
+"The Port of Haifa opens":["נמל חיפה נפתח", "נמל המים העמוקים בצפון", "הוא עקף את נמל יפו, שבו הובאו הנוסעים לחוף בסירות משוטים.", "נמל חיפה"],
+"The Egged bus company is founded":["חברת האוטובוסים אגד נוסדה", "במשך עשרות שנים מפעילת האוטובוסים הגדולה בישראל", "המשורר ביאליק הציע את השם, שפירושו איחוד או צרור.", "אגד"],
+"The Weizmann Institute begins as the Sieff Institute":["מכון ויצמן החל את דרכו כמכון זיו", "קמפוס המדע ברחובות", "המייסד, הכימאי חיים ויצמן, היה לנשיא הראשון של ישראל.", "מכון ויצמן למדע"],
+"Oil from Iraq starts flowing to Haifa by pipeline":["נפט מעיראק התחיל לזרום לחיפה בצינור", "הצינור יצא מהשדות שליד כירכוכ", "אחרי מלחמת 1948 הקו לחיפה נותק, ובהמשך ננטש.", "צינור הנפט כירכוכ–חיפה"],
+"The future Israel Philharmonic gives its first concert":["הפילהרמונית הישראלית לעתיד ניגנה את הקונצרט הראשון שלה", "תזמורת של נגנים שנמלטו מאירופה", "ארתורו טוסקניני ניצח על הקונצרט וסירב לקבל שכר.", "התזמורת הפילהרמונית הישראלית"],
+"The Arab Revolt begins":["המרד הערבי פרץ", "התקוממות נגד השלטון הבריטי והעלייה היהודית", "הוא נפתח בשביתה כללית שנמשכה כחצי שנה.", "המרד הערבי הגדול"],
+"Tel Aviv Port opens":["נמל תל אביב נפתח", "מתחרה לנמל יפו", "היום הנמל הישן הוא טיילת של מסעדות וחנויות.", "נמל תל אביב"],
+"The Hebrew radio station Kol Yerushalayim goes on air":["תחנת הרדיו העברית \"קול ירושלים\" עלתה לאוויר", "חלק משירות השידור הבריטי", "השירות שידר גם בערבית ובאנגלית, דרך משדר ברמאללה.", "שירות השידור של פלשתינה (א\"י)"],
+"The Peel Commission proposes partition":["ועדת פיל הציעה את חלוקת הארץ", "תוכנית בריטית לשתי מדינות", "זו הייתה ההצעה הרשמית הראשונה לחלק את הארץ.", "ועדת פיל"],
+"Dizengoff Square is inaugurated":["כיכר דיזנגוף נחנכה", "הכיכר העגולה המפורסמת של תל אביב", "היא קרויה על שם צינה דיזנגוף, אשתו של ראש העיר הראשון.", "כיכר צינה דיזנגוף"],
+"Britain issues the White Paper":["בריטניה פרסמה את הספר הלבן", "מדיניות שהגבילה בחריפות את העלייה היהודית", "הוא הגביל את העלייה היהודית ל-75,000 איש בחמש שנים.", "הספר הלבן (1939)"],
+"Yedioth Ahronoth is founded":["\"ידיעות אחרונות\" נוסד", "אחד העיתונים הגדולים בישראל", "ב-1948 פרשו רוב העובדים והקימו עיתון מתחרה, \"מעריב\".", "ידיעות אחרונות"],
+"The Palmach is established":["הפלמ\"ח הוקם", "כוח המחץ של ההגנה", "יצחק רבין היה בין מפקדיו.", "פלמ\"ח"],
+"The Jewish Brigade is formed":["הבריגדה היהודית הוקמה", "יחידה יהודית בצבא הבריטי", "היא לחמה באיטליה, ואחר כך סייעה לניצולים להגיע לארץ.", "הבריגדה היהודית"],
+"The Cameri Theatre is founded":["התיאטרון הקאמרי נוסד", "מהתיאטראות המובילים בתל אביב", "ההצגה \"הוא הלך בשדות\" עלתה בו שבועיים אחרי הכרזת המדינה.", "התיאטרון הקאמרי"],
+"Eleven settlements go up in the Negev overnight":["אחת עשרה נקודות יישוב עלו על הקרקע בנגב בלילה אחד", "מרוץ לקביעת עובדות על המפה", "הן הוקמו מיד אחרי יום הכיפורים, בלילה אחד.", "11 הנקודות"],
+"The refugee ship Exodus is turned back":["אוניית המעפילים \"אקסודוס\" גורשה מהארץ", "היא נשאה כ-4,500 ניצולי שואה", "הנוסעים הוחזרו לאירופה, והדבר עורר זעם ברחבי העולם.", "אקסודוס (אוניית מעפילים)"],
+"The UN votes for the Partition Plan":["האו\"ם הצביע בעד תוכנית החלוקה", "תוכנית למדינה יהודית ולמדינה ערבית", "ההצבעה הסתיימה ב-33 בעד ו-13 נגד. ההנהגה היהודית קיבלה את התוכנית, וההנהגה הערבית דחתה אותה.", "תוכנית החלוקה"],
+"The State of Israel is declared":["מדינת ישראל הוכרזה", "בן-גוריון קרא את מגילת העצמאות", "הטקס נערך במוזיאון תל אביב לאמנות ונמשך 32 דקות.", "מגילת העצמאות"],
+"The Israel Defense Forces are founded":["צבא ההגנה לישראל הוקם", "הצבא נוצר בעיצומה של מלחמה", "פקודת ההקמה נחתמה שנים עשר ימים אחרי הכרזת העצמאות.", "צבא הגנה לישראל"],
+"El Al is founded":["אל על נוסדה", "חברת התעופה הלאומית", "הטיסה הראשונה שלה הביאה את חיים ויצמן הביתה מז'נבה.", "אל על"],
+"Arab armies invade in the War of Independence":["צבאות ערב פלשו לארץ במלחמת העצמאות", "מצרים, ירדן, סוריה ועיראק שלחו כוחות", "הקרבות בתוך הארץ התחילו כבר בסוף 1947, מיד אחרי החלטת החלוקה באו\"ם.", "מלחמת העצמאות"],
+"The first Knesset is elected":["הכנסת הראשונה נבחרה", "הישראלים הצביעו בפעם הראשונה", "היא נבחרה כאספה מכוננת, ואז שינתה את שמה לכנסת.", "הבחירות לאספה המכוננת"],
+"Israel signs armistice agreements with its neighbours":["ישראל חתמה על הסכמי שביתת נשק עם שכנותיה", "סוף המלחמה הערבית-ישראלית הראשונה", "עד אז ברחו או גורשו כ-700,000 פלסטינים. הפלסטינים קוראים לכך הנכבה.", "הסכמי שביתת הנשק בתום מלחמת העצמאות"],
+"Soldiers raise the Ink Flag at Eilat":["חיילים הניפו את דגל הדיו באילת", "הדגל המאולתר לחוף ים סוף", "לא היה להם דגל, אז הם ציירו אותו בדיו על סדין.", "דגל הדיו"],
+"Israel joins the United Nations":["ישראל התקבלה לאו\"ם", "היא הייתה המדינה החברה ה-59", "הבקשה הראשונה שלה, ב-1948, נדחתה.", "יחסי האו\"ם–ישראל"],
+"Benjamin Netanyahu is born":["בנימין נתניהו נולד", "האיש שכיהן הכי הרבה זמן כראש ממשלת ישראל", "הוא נולד בתל אביב, והיה ראש הממשלה הראשון שנולד אחרי קום המדינה.", "בנימין נתניהו"],
+"The Law of Return is passed":["חוק השבות התקבל", "זכותם של יהודים לעלות לישראל", "תיקון מ-1970 הרחיב אותו לילדים ולנכדים של יהודים.", "חוק השבות"],
+"Goldstar beer is introduced":["בירה גולדסטאר יצאה לשוק", "לאגר ישראלי בצבע ענבר", "בתחילה היא שווקה כ\"גולדסטאר נשר\", אחות לבירה נשר הוותיקה.", "גולדסטאר"],
+"Work begins to drain Lake Hula":["החלו העבודות לייבוש אגם החולה", "הביצה הגדולה של הגליל", "הנזק לטבע היה כה גדול, שחלק מהשטח הוצף מחדש לימים.", "עמק החולה"],
+"The airlift of Iraq's Jews begins":["הרכבת האווירית של יהודי עיראק יצאה לדרך", "מבצע עזרא ונחמיה", "היא הביאה לישראל יותר מ-120,000 איש, בתחילה דרך קפריסין.", "מבצע עזרא ונחמיה"],
+"Albert Einstein is offered the presidency of Israel":["לאלברט איינשטיין הוצע להיות נשיא ישראל", "הוא סירב", "הוא השיב שהוא עצוב ומתבייש שאינו יכול לקבל את ההצעה.", "חיים ויצמן"],
+"Israel and West Germany sign the Reparations Agreement":["ישראל ומערב גרמניה חתמו על הסכם השילומים", "תשלומים אחרי השואה", "הוויכוח הביא המונים זועמים אל הכנסת, בהנהגת מנחם בגין.", "הסכם השילומים"],
+"Israel competes in its first Olympics":["ישראל השתתפה לראשונה באולימפיאדה", "משחקי הלסינקי", "המשלחת כללה 25 ספורטאים, שהתחרו ב-5 ענפים.", "ישראל באולימפיאדת הלסינקי (1952)"],
+"Yad Vashem is established":["יד ושם הוקם", "מוסד הזיכרון לשואה", "השם לקוח מספר ישעיהו: \"ונתתי להם בביתי ובחומותיי יד ושם\".", "יד ושם"],
+"The Academy of the Hebrew Language is created":["האקדמיה ללשון העברית הוקמה", "הגוף שמחדש מילים בעברית", "היא ממשיכה את דרכו של ועד הלשון, שהקים אליעזר בן-יהודה.", "האקדמיה ללשון העברית"],
+"The Bank of Israel is founded":["בנק ישראל נוסד", "הבנק המרכזי של המדינה", "לפני כן הנפיק בנק לאומי את שטרות הכסף.", "בנק ישראל"],
+"The Israeli army starts using the Uzi":["צה\"ל התחיל להשתמש בתת-המקלע עוזי", "נשק ישראלי מפורסם", "המתכנן, עוזיאל גל, ביקש שלא יקראו לנשק על שמו.", "עוזי"],
+"Oil is struck at Heletz":["נפט התגלה בחלץ", "שדה הנפט הראשון בישראל", "התקוות לשפע של נפט דעכו כשהתברר שהשדה קטן.", "חלץ"],
+"Bar-Ilan University opens":["אוניברסיטת בר-אילן נפתחה", "האוניברסיטה ברמת גן", "היא קרויה על שם הרב מאיר בר-אילן, ממנהיגי הציונות הדתית.", "אוניברסיטת בר-אילן"],
+"The Suez Crisis breaks out":["מלחמת סיני פרצה", "ישראל, בריטניה וצרפת נגד מצרים", "בישראל היא נקראת גם מבצע קדש, ובעולם משבר סואץ.", "מלחמת סיני"],
+"Tel Aviv University is founded":["אוניברסיטת תל אביב נוסדה", "היום האוניברסיטה הגדולה בישראל", "הקמפוס שלה נמצא ברמת אביב, בצפון העיר.", "אוניברסיטת תל אביב"],
+"Ashdod is founded":["אשדוד נוסדה", "עיר נמל בחוף הדרומי", "אשדוד העתיקה שבסביבה הייתה אחת מחמש ערי הפלשתים.", "אשדוד"],
+"The Mann Auditorium opens":["היכל התרבות נפתח", "אולם הקונצרטים של הפילהרמונית בתל אביב", "לאונרד ברנשטיין ניצח על קונצרט הפתיחה, וארתור רובינשטיין ניגן בפסנתר.", "היכל התרבות (תל אביב)"],
+"Israel recognises the Druze as a separate religious community":["ישראל הכירה בדרוזים כעדה דתית נפרדת", "רובם חיים בגליל ובכרמל", "הנביא החשוב ביותר בעיניהם הוא יתרו, חותנו של משה.", "דרוזים בישראל"],
+"The Carmelit starts running":["הכרמלית החלה לפעול", "הרכבל התת-קרקעי של חיפה", "היא אחד מקווי הרכבת התחתית הקצרים בעולם.", "כרמלית"],
+"Israeli agents capture Adolf Eichmann in Argentina":["סוכנים ישראלים לכדו את אדולף אייכמן בארגנטינה", "ממארגני השואה", "הוא חי שם בשם \"ריקרדו קלמנט\", והוטס משם בסתר במטוס אל על.", "אדולף אייכמן"],
+"Adolf Eichmann goes on trial in Jerusalem":["משפטו של אדולף אייכמן נפתח בירושלים", "ממארגני השואה, שנלכד בארגנטינה", "המשפט צולם והוקרן ברחבי העולם.", "משפט אייכמן"],
+"Israel launches its first rocket, Shavit 2":["ישראל שיגרה את הרקטה הראשונה שלה, שביט 2", "רקטה קטנה למחקר מטאורולוגי", "השם \"שביט\" ניתן אחר כך גם למשגרים שנושאים את הלוויינים של ישראל.", "שביט (משגר לוויינים)"],
+"Arad is founded":["ערד נוסדה", "עיר מדברית מעל ים המלח", "האוויר הנקי והיבש שלה מושך חולי אסתמה מכל העולם.", "ערד"],
+"The great excavation of Masada begins":["החפירות הגדולות במצדה החלו", "מבצרו של הורדוס מעל ים המלח", "יגאל ידין עמד בראשן, עם אלפי מתנדבים מארצות רבות.", "מצדה"],
+"Israel wins football's Asian Cup":["ישראל זכתה בגביע אסיה בכדורגל", "טורניר ביתי", "זה עדיין התואר הגדול היחיד של הנבחרת.", "גביע אסיה בכדורגל 1964"],
+"The National Water Carrier is completed":["המוביל הארצי הושלם", "מפעל המים מהגליל לדרום", "אורכו כ-130 קילומטר של צינורות, תעלות ומנהרות.", "המוביל הארצי"],
+"Bamba goes on sale":["הבמבה יצאה לשוק", "החטיף בטעם בוטנים", "הגרסה הראשונה הייתה בטעם גבינה, ונכשלה.", "במבה"],
+"The film Sallah Shabati is released":["הסרט \"סאלח שבתי\" יצא לאקרנים", "קומדיה של אפרים קישון על עולים חדשים", "חיים טופול כיכב בו, והוא היה הסרט הישראלי הראשון שהיה מועמד לאוסקר לסרט הזר.", "סאלח שבתי"],
+"The Israel Museum opens":["מוזיאון ישראל נפתח", "ביתן של מגילות ים המלח", "הכיפה הלבנה מעל המגילות מעוצבת כמו מכסי הכדים שבהם נמצאו.", "מוזיאון ישראל"],
+"The Shalom Meir Tower is completed":["מגדל שלום מאיר הושלם", "גורד השחקים הראשון בתל אביב", "בזמנו היה מהבניינים הגבוהים במזרח התיכון.", "מגדל שלום מאיר"],
+"Netafim is founded":["חברת נטפים נוסדה", "חברת ההשקיה בטפטוף", "היא קמה בקיבוץ חצרים עם הממציא שמחה בלאס, שהבחין בעץ שפרח ליד צינור דולף.", "נטפים"],
+"The Knesset moves into its present building":["הכנסת עברה למשכנה הנוכחי", "בית המחוקקים בגבעת רם", "ג'יימס דה רוטשילד הוריש את הכסף לבנייה, ומארק שאגאל יצר את שטיחי הקיר.", "הכנסת"],
+"S. Y. Agnon wins the Nobel Prize in Literature":["ש\"י עגנון זכה בפרס נובל לספרות", "חתן פרס נובל הישראלי הראשון", "הוא חלק את הפרס עם המשוררת נלי זק\"ש.", "שמואל יוסף עגנון"],
+"The Six-Day War is fought":["מלחמת ששת הימים התחוללה", "ישראל נגד מצרים, ירדן וסוריה", "ישראל כבשה את הגדה המערבית, עזה, סיני ורמת הגולן.", "מלחמת ששת הימים"],
+"'Jerusalem of Gold' is first performed":["\"ירושלים של זהב\" הושמע לראשונה", "השיר של נעמי שמר", "שולי נתן שרה אותו בפסטיבל, שלושה שבועות לפני מלחמת ששת הימים.", "ירושלים של זהב"],
+"Israeli television begins general broadcasts":["הטלוויזיה הישראלית החלה בשידורים כלליים", "הערוץ הציבורי הראשון", "מצעד צה\"ל ביום העצמאות היה מהשידורים הגדולים הראשונים.", "רשות השידור"],
+"Golda Meir becomes prime minister":["גולדה מאיר נכנסה לתפקיד ראש הממשלה", "האישה הראשונה שהנהיגה את המדינה", "היא החליפה את לוי אשכול, שמת באופן פתאומי.", "גולדה מאיר"],
+"The missile boats slip out of Cherbourg":["ספינות הטילים חמקו משרבורג", "הברחה ימית מצרפת בערב חג המולד", "חמש ספינות שצרפת הטילה עליהן אמברגו הפליגו יותר מ-3,000 מייל עד חיפה.", "ספינות שרבורג"],
+"Israel plays at the football World Cup":["ישראל שיחקה במונדיאל", "ההופעה היחידה שלה, במקסיקו", "מרדכי שפיגלר הבקיע את השער היחיד של ישראל במונדיאלים, נגד שוודיה.", "נבחרת ישראל בכדורגל"],
+"The Yom Kippur War breaks out":["מלחמת יום הכיפורים פרצה", "מתקפת פתע של מצרים וסוריה", "היא פרצה ביום הקדוש ביותר בשנה היהודית, כשהכבישים היו ריקים.", "מלחמת יום הכיפורים"],
+"Israel makes its Eurovision debut":["ישראל השתתפה לראשונה באירוויזיון", "אילנית שרה \"אי שם\"", "זו הייתה המדינה הראשונה מחוץ לאירופה שהשתתפה בתחרות.", "ישראל באירוויזיון"],
+"The band Kaveret is formed":["להקת כוורת הוקמה", "דני סנדרסון, גידי גוב וחברים", "חברי הלהקה הכירו בלהקת הנח\"ל, ובהמשך ייצגו את ישראל באירוויזיון.", "כוורת (להקה)"],
+"Yitzhak Rabin first becomes prime minister":["יצחק רבין נעשה לראשונה ראש ממשלה", "הוא החליף את גולדה מאיר", "הוא היה ראש הממשלה הראשון שנולד בארץ.", "יצחק רבין"],
+"Commandos rescue hostages at Entebbe":["לוחמים חילצו את בני הערובה באנטבה", "הפשיטה על שדה תעופה באוגנדה", "מפקד כוח הפריצה, יונתן נתניהו, נהרג. אחיו היה לימים לראש הממשלה.", "מבצע אנטבה"],
+"Menachem Begin wins his first election":["מנחם בגין ניצח בבחירות לראשונה", "המהפך שסיים את שלטון העבודה", "חיים יבין הכריז על התוצאה במילה אחת שנכנסה להיסטוריה: \"מהפך\".", "הבחירות לכנסת התשיעית"],
+"Maccabi Tel Aviv first wins basketball's European Cup":["מכבי תל אביב זכתה לראשונה בגביע אירופה בכדורסל", "הישג ראשון למועדון ישראלי", "אחרי הניצחון על צסק\"א מוסקבה הכריז טל ברודי: \"אנחנו על המפה!\"", "מכבי תל אביב (כדורסל)"],
+"Anwar Sadat visits Jerusalem":["אנואר סאדאת ביקר בירושלים", "נשיא מצרים נאם בכנסת", "הוא היה המנהיג הערבי הראשון שערך ביקור רשמי בישראל.", "אנואר סאדאת"],
+"'A-Ba-Ni-Bi' wins Eurovision":["\"אבניבי\" ניצח באירוויזיון", "הניצחון הראשון של ישראל", "הפזמון כתוב בשפת הבי\"ת, שפת סתרים של ילדים.", "אבניבי"],
+"The Camp David Accords are signed":["הסכמי קמפ דייוויד נחתמו", "בגין, סאדאת וג'ימי קרטר", "הם גובשו בכ-12 ימים של שיחות סודיות.", "הסכמי קמפ דייוויד"],
+"'Hallelujah' wins Eurovision":["\"הללויה\" ניצח באירוויזיון", "חלב ודבש שרו על אדמת הבית", "התחרות נערכה בירושלים, וישראל ניצחה שנה שנייה ברציפות.", "הללויה (שיר של חלב ודבש)"],
+"Israel and Egypt sign a peace treaty":["ישראל ומצרים חתמו על הסכם שלום", "מדשאת הבית הלבן, במרץ", "זה היה הסכם השלום הראשון של ישראל עם מדינה ערבית.", "הסכם השלום בין ישראל למצרים"],
+"The Merkava tank enters service":["טנק המרכבה נכנס לשירות", "הטנק תוצרת הארץ של צה\"ל", "בניגוד לרוב הטנקים, המנוע שלו נמצא מלפנים כדי להגן על הצוות.", "מרכבה (טנק)"],
+"The shekel replaces the lira":["השקל החליף את הלירה", "שם חדש לכסף", "שקל אחד היה שווה עשר לירות.", "שקל ישן"],
+"The Knesset passes the Jerusalem Law":["הכנסת חוקקה את חוק יסוד: ירושלים", "החוק קובע שהעיר היא בירת ישראל", "מועצת הביטחון של האו\"ם קבעה שהחוק בטל וקראה למדינות להוציא את שגרירויותיהן מהעיר.", "חוק יסוד: ירושלים בירת ישראל"],
+"Israel bombs Iraq's Osirak reactor":["ישראל הפציצה את הכור הגרעיני בעיראק", "תקיפה אווירית ארוכת טווח", "אחד הטייסים, אילן רמון, היה לימים לאסטרונאוט הישראלי הראשון.", "תקיפת הכור הגרעיני בעיראק"],
+"Israel completes its withdrawal from Sinai":["ישראל השלימה את הנסיגה מסיני", "חצי האי הוחזר למצרים", "טאבה נשארה במחלוקת עד שהוחזרה ב-1989.", "סיני"],
+"The first Lebanon War begins":["מלחמת לבנון הראשונה פרצה", "ישראל פלשה לשכנתה מצפון", "כוחות ישראליים נשארו בדרום לבנון עד שנת 2000.", "מלחמת לבנון הראשונה"],
+"Israel's bank shares collapse":["מניות הבנקים קרסו", "המשבר בבורסה שטלטל את הכלכלה", "בסופו של דבר השתלטה המדינה על הבנקים הגדולים.", "משבר מניות הבנקים"],
+"Operation Moses begins":["מבצע משה החל", "הרכבת האווירית הסודית של יהודי אתיופיה מסודאן", "כ-8,000 איש הוטסו לישראל, עד שהדלפות לתקשורת עצרו את המבצע.", "מבצע משה"],
+"The new shekel is introduced":["השקל החדש הונהג", "המטבע שבשימוש עד היום", "הוא החליף 1,000 שקלים ישנים באחד חדש, אחרי אינפלציה דוהרת.", "שקל חדש"],
+"Israel and the US sign a free trade agreement":["ישראל וארצות הברית חתמו על הסכם סחר חופשי", "ההסכם הפחית את המכס בין שתי המדינות", "זה היה הסכם הסחר החופשי הראשון של ארצות הברית.", "יחסי ישראל–ארצות הברית"],
+"Natan Sharansky is freed and reaches Israel":["נתן שרנסקי שוחרר והגיע לישראל", "אסיר ציון המפורסם מברית המועצות", "הוא חצה גשר בברלין בזיגזג, כי השומרים הורו לו ללכת ישר.", "נתן שרנסקי"],
+"The First Intifada begins":["האינתיפאדה הראשונה פרצה", "ההתקוממות הפלסטינית", "היא נמשכה עד תחילת שנות התשעים ותרמה לפתיחת שיחות אוסלו.", "האינתיפאדה הראשונה"],
+"Israel scraps the Lavi fighter jet":["ישראל ביטלה את פרויקט הלביא", "מטוס קרב תוצרת הארץ", "הממשלה ביטלה את הפרויקט ברוב של קול אחד.", "פרויקט הלביא"],
+"Israel launches its first satellite":["ישראל שיגרה את הלוויין הראשון שלה", "אופק 1", "הוא שוגר מערבה, נגד כיוון הסיבוב של כדור הארץ, כדי לא לחלוף מעל מדינות שכנות.", "לווייני אופק"],
+"Iraqi Scud missiles hit Israel":["טילי סקאד מעיראק פגעו בישראל", "מלחמת המפרץ", "משפחות ישבו בחדרים אטומים עם מסכות גז.", "מלחמת המפרץ"],
+"Operation Solomon airlifts Ethiopia's Jews":["מבצע שלמה הביא לישראל את יהודי אתיופיה", "יותר מ-14,000 איש ב-36 שעות", "מטוס ג'מבו אחד נשא יותר מ-1,000 נוסעים, שיא עולם.", "מבצע שלמה"],
+"Israel wins its first Olympic medal":["ישראל זכתה במדליה האולימפית הראשונה שלה", "הג'ודאית יעל ארד", "היא זכתה בכסף בברצלונה, ויום אחריה זכה אורן סמדג'ה בארד.", "יעל ארד"],
+"Rabin and Arafat shake hands on the Oslo Accords":["רבין וערפאת לחצו ידיים על הסכמי אוסלו", "מדשאת הבית הלבן, בספטמבר", "שיחות סודיות בנורווגיה סללו את הדרך.", "הסכמי אוסלו"],
+"Channel 2 begins regular broadcasts":["ערוץ 2 החל בשידורים סדירים", "ערוץ הטלוויזיה המסחרי הראשון בישראל", "ב-2017 הוא פוצל לשני ערוצים נפרדים.", "ערוץ 2"],
+"Jerusalem's Biblical Zoo opens at its present home":["גן החיות התנ\"כי בירושלים נפתח במקומו הנוכחי", "בעמק מלחה", "הזואולוג אהרן שולוב ייסד אותו כדי לאסוף את בעלי החיים שנזכרים בתנ\"ך.", "גן החיות התנ\"כי"],
+"Israel and Jordan sign a peace treaty":["ישראל וירדן חתמו על הסכם שלום", "רבין והמלך חוסיין", "הוא נחתם במעבר גבול מדברי בערבה.", "הסכם השלום בין ישראל לירדן"],
+"Rabin, Peres and Arafat win the Nobel Peace Prize":["רבין, פרס וערפאת זכו בפרס נובל לשלום", "הפרס ניתן על הסכמי אוסלו", "רבין ופרס היו במשך שנים יריבים בתוך מפלגת העבודה.", "פרס נובל לשלום"],
+"Yitzhak Rabin is assassinated":["יצחק רבין נרצח", "אחרי עצרת שלום בתל אביב", "הכיכר שבה נערכה העצרת נושאת היום את שמו.", "רצח יצחק רבין"],
+"ICQ is launched":["תוכנת ICQ הושקה", "תוכנת המסרים עם הצליל \"או-או!\"", "השם הוא משחק מילים על \"I seek you\". חברת AOL קנתה את היצרנית, מיראביליס, ב-1998.", "ICQ"],
+"Benjamin Netanyahu wins his first election":["בנימין נתניהו ניצח בבחירות בפעם הראשונה", "הוא גבר בקושי על שמעון פרס", "המדגמים חזו ניצחון לפרס, ומכאן האמירה \"הלכנו לישון עם פרס והתעוררנו עם נתניהו\".", "הבחירות לכנסת הארבע עשרה ולראשות הממשלה"],
+"The Helicopter Disaster, Ason HaMasokim, takes place":["אסון המסוקים התרחש", "שני מסוקים שהובילו חיילים ללבנון התנגשו באוויר", "כל 73 החיילים נהרגו. באנדרטה לזכרם ניצבות 73 אבנים סביב בריכה.", "אסון המסוקים"],
+"Dana International wins Eurovision":["דנה אינטרנשיונל ניצחה באירוויזיון", "השיר הוא \"דיווה\"", "היא הייתה הזוכה הטרנסג'נדרית הראשונה בתחרות.", "דנה אינטרנשיונל"],
+"Rana Raslan becomes the first Arab Miss Israel":["רנא רסלאן הייתה לערבייה הראשונה שנבחרה למלכת היופי של ישראל", "דוגמנית מחיפה", "התחרות כבר אינה מתקיימת, כך שהיא נשארה הזוכה הערבייה היחידה.", "רנא רסלאן"],
+"Ehud Barak is elected prime minister":["אהוד ברק נבחר לראש הממשלה", "הוא ניצח את בנימין נתניהו", "הוא קיבל 56% מהקולות אחרי שהבטיח להוציא את צה\"ל מלבנון.", "הבחירות לכנסת החמש עשרה ולראשות הממשלה"],
+"Israel withdraws from southern Lebanon":["ישראל נסוגה מדרום לבנון", "אחרי 18 שנה", "ראש הממשלה אהוד ברק הבטיח זאת במערכת הבחירות.", "המערכה ברצועת הביטחון"],
+"M-Systems launches the DiskOnKey flash drive":["חברת אם-סיסטמס השיקה את הדיסק און קי", "המצאה ישראלית שמתחברת ל-USB", "הדגם הראשון הכיל רק 8 מגה-בייט, מקום לשני שירים בערך.", "M-Systems"],
+"Daniel Kahneman wins the Nobel Prize in Economics":["דניאל כהנמן זכה בפרס נובל לכלכלה", "הפסיכולוג שחקר קבלת החלטות", "הוא כתב את \"לחשוב מהר, לחשוב לאט\", וסיפר שמעולם לא למד קורס בכלכלה.", "דניאל כהנמן"],
+"Ilan Ramon becomes the first Israeli in space":["אילן רמון היה לישראלי הראשון בחלל", "על מעבורת החלל קולומביה", "הוא לקח איתו ציור של פטר גינז, נער שנרצח באושוויץ. הצוות נספה בחזרה לכדור הארץ.", "אילן רמון"],
+"Eretz Nehederet first airs":["התוכנית \"ארץ נהדרת\" עלתה לשידור", "תוכנית סאטירה בטלוויזיה", "היא שאבה השראה מ\"סאטרדיי נייט לייב\", והיא מהתוכניות הוותיקות בטלוויזיה הישראלית.", "ארץ נהדרת"],
+"Israel wins its first Olympic gold medal":["ישראל זכתה במדליית הזהב האולימפית הראשונה שלה", "גולש הרוח גל פרידמן", "השם הפרטי שלו מתאים בדיוק לענף: גל.", "גל פרידמן"],
+"Israel withdraws from the Gaza Strip":["ישראל נסוגה מרצועת עזה", "\"ההתנתקות\"", "כל 21 היישובים ברצועה פונו.", "תוכנית ההתנתקות"],
+"The Second Lebanon War is fought":["מלחמת לבנון השנייה התחוללה", "34 ימים נגד חזבאללה", "היא הסתיימה בהחלטה 1701 של מועצת הביטחון של האו\"ם.", "מלחמת לבנון השנייה"],
+"Ariel Sharon suffers the stroke that ends his time in office":["אריאל שרון לקה בשבץ שסיים את כהונתו", "אהוד אולמרט החליף אותו", "שבועות ספורים קודם לכן הוא עזב את הליכוד והקים מפלגה חדשה, קדימה.", "אריאל שרון"],
+"Gilad Shalit is captured":["גלעד שליט נחטף", "חייל צעיר שנלקח לרצועת עזה", "החוטפים חצו את הגבול במנהרה באורך 300 מטר. הוא הוחזק בשבי יותר מחמש שנים.", "הפיגוע בכרם שלום (2006)"],
+"Shimon Peres becomes president":["שמעון פרס נכנס לתפקיד הנשיא", "המדינאי הוותיק, בן 83", "כשפרש ב-2014, הוא היה ראש המדינה המבוגר בעולם.", "שמעון פרס"],
+"Jerusalem's Chords Bridge opens":["גשר המיתרים בירושלים נחנך", "הגשר דמוי הנבל בכניסה לעיר", "תכנן אותו האדריכל הספרדי סנטיאגו קלטרווה.", "גשר המיתרים"],
+"Ada Yonath wins the Nobel Prize in Chemistry":["עדה יונת זכתה בפרס נובל לכימיה", "היא פענחה את מבנה הריבוזום", "היא הייתה הישראלית הראשונה שזכתה בפרס נובל.", "עדה יונת"],
+"Israel joins the OECD":["ישראל הצטרפה ל-OECD", "מועדון הכלכלות המפותחות", "צ'ילה, סלובניה ואסטוניה הצטרפו באותה שנה.", "הארגון לשיתוף פעולה ולפיתוח כלכלי"],
+"Gilad Shalit is freed":["גלעד שליט שוחרר", "חייל שהוחזק בעזה יותר מחמש שנים", "הוא שוחרר תמורת 1,027 אסירים.", "גלעד שליט"],
+"Tents fill Rothschild Boulevard":["אוהלים מילאו את שדרות רוטשילד", "המחאה לצדק חברתי", "היא התחילה באישה אחת, דפני ליף, שנאלצה לעזוב את דירתה.", "המחאה החברתית בישראל (2011)"],
+"Jerusalem's light rail starts running":["הרכבת הקלה בירושלים החלה לפעול", "הרכבת הקלה המודרנית הראשונה בישראל", "הקו האדום נפתח באיחור של שנים, בין השאר בגלל ממצאים ארכאולוגיים.", "הרכבת הקלה בירושלים"],
+"Iron Dome makes its first interception":["כיפת ברזל ביצעה את היירוט הראשון שלה", "המערכת להגנה מפני רקטות", "היא יירטה רקטה שנורתה לעבר אשקלון.", "כיפת ברזל"],
+"Google buys Waze":["גוגל קנתה את Waze", "אפליקציית הניווט שנולדה בישראל", "לפי הדיווחים, המחיר היה יותר ממיליארד דולר.", "Waze"],
+"Fauda premieres":["הסדרה \"פאודה\" עלתה לשידור", "מותחן הטלוויזיה על יחידת מסתערבים", "פירוש השם בערבית הוא \"כאוס\".", "פאודה"],
+"Shimon Peres dies":["שמעון פרס נפטר", "נשיא וראש ממשלה לשעבר, בן 93 במותו", "הקריירה הפוליטית שלו נמשכה כ-70 שנה ועברה בחמש מפלגות.", "שמעון פרס"],
+"Gal Gadot stars in Wonder Woman":["גל גדות כיכבה ב\"וונדר וומן\"", "שובר הקופות על גיבורת-העל", "היא הייתה מלכת היופי של ישראל ב-2004.", "וונדר וומן (סרט, 2017)"],
+"Intel buys Mobileye":["אינטל קנתה את מובילאיי", "חברת מערכות העזר לנהג מירושלים", "בכ-15 מיליארד דולר, זו הייתה אז מכירת ההייטק הגדולה בתולדות ישראל.", "מובילאיי"],
+"Netta wins Eurovision with 'Toy'":["נטע ברזילי ניצחה באירוויזיון עם \"Toy\"", "השיר עם קרקורי התרנגולת", "זה היה הניצחון הרביעי של ישראל, והוא הביא את התחרות לתל אביב.", "נטע ברזילי"],
+"The Beresheet lander crashes on the Moon":["החללית \"בראשית\" התרסקה על הירח", "משימת הירח הראשונה של ישראל", "בזכותה ישראל הייתה למדינה השביעית שהקיפה את הירח.", "בראשית (גשושית)"],
+"Tel Aviv hosts Eurovision":["תל אביב אירחה את האירוויזיון", "בעקבות הזכייה של נטע עם \"Toy\"", "הולנד ניצחה עם השיר \"Arcade\", ומדונה הופיעה כאורחת.", "אירוויזיון 2019"],
+"Ramon Airport opens near Eilat":["נמל התעופה רמון נפתח ליד אילת", "הוא החליף את שדה התעופה שבלב העיר", "הוא נקרא על שם האסטרונאוט אילן רמון ובנו אסף, טייס קרב.", "נמל התעופה רמון"],
+"The Abraham Accords are signed":["הסכמי אברהם נחתמו", "ישראל, איחוד האמירויות ובחריין", "מרוקו הצטרפה בהמשך אותה שנה.", "הסכמי אברהם"],
+"Israel confirms its first Covid case":["בישראל התגלה חולה הקורונה הראשון", "הנגיף הגיע עם נוסעת מספינת תענוגות", "היא שהתה קודם בבידוד על הספינה דיימונד פרינסס ביפן.", "מגפת הקורונה בישראל"],
+"Artem Dolgopyat wins Olympic gold":["ארטיום דולגופיאט זכה בזהב אולימפי", "תרגיל הקרקע של המתעמל", "זו הייתה רק מדליית הזהב השנייה של ישראל, והראשונה בהתעמלות.", "ארטיום דולגופיאט"],
+"Naftali Bennett becomes prime minister":["נפתלי בנט נעשה ראש הממשלה", "הוא החליף את בנימין נתניהו", "לפני הפוליטיקה הוא היה ממייסדי סייוטה, חברת טכנולוגיה שנמכרה ב-145 מיליון דולר.", "נפתלי בנט"],
+"Israel and Lebanon agree a maritime border":["ישראל ולבנון הסכימו על גבול ימי", "הסכם על שדות גז בין אויבות", "ארצות הברית תיווכה, כי אין בין המדינות יחסים דיפלומטיים.", "הסכם הגבול הימי בין ישראל ללבנון"],
+"Mass protests erupt over the judicial overhaul":["מחאה המונית פרצה נגד הרפורמה המשפטית", "המונים מדי שבוע ברחוב קפלן", "היא נמשכה 39 שבועות, מתנועות המחאה הארוכות בתולדות ישראל.", "המחאה נגד הרפורמה המשפטית"],
+"Tel Aviv's Red Line light rail opens":["הקו האדום של הרכבת הקלה בגוש דן נפתח", "חלקו מתחת לאדמה", "רעיונות לרכבת תחתית בתל אביב עלו כבר לפני עשרות שנים.", "הרכבת הקלה בגוש דן"],
+"The Iron Swords War begins":["מלחמת חרבות ברזל פרצה", "המלחמה של ישראל בחמאס בעזה", "היא פרצה עם מתקפת חמאס ב-7 באוקטובר, שבה נחטפו 251 בני אדם.", "מלחמת חרבות ברזל"],
+"Israel wins a record seven Olympic medals":["ישראל זכתה בשיא של שבע מדליות אולימפיות", "משחקי פריז", "גולש הרוח תום ראובני זכה במדליית הזהב היחידה.", "ישראל באולימפיאדת פריז (2024)"],
+"Israel launches Operation Rising Lion against Iran":["ישראל פתחה במבצע עם כלביא נגד איראן", "בין היעדים היו מתקני הגרעין של איראן", "הלחימה נמשכה 12 ימים. שם המבצע לקוח מהפסוק \"הן עם כלביא יקום\" בספר במדבר.", "מבצע עם כלביא"]
+};
+</script>
+<script>
+{
+const $=i=>document.getElementById(i), NOW=new Date().getFullYear(), Y0=1860, SECS=25;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches, touch=matchMedia('(pointer:coarse)').matches;
+document.documentElement.classList.toggle('touch',touch);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// Developer mode: Shift+D, or tap the DOROT sign five times. While it is on, no game is saved.
+const dev={on:false,speed:1,pause:false,answers:false,ride:false};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem('dorot-'+k))??d}catch{return d}}, save=(k,v)=>{if(dev.on&&!['dev','sound','lang'].includes(k))return;try{localStorage.setItem('dorot-'+k,JSON.stringify(v))}catch{}};
+
+/* ---------- language ---------- */
+let he=load('lang','en')==='he';
+const L=(en,h)=>he?h:en, words=e=>he&&HEBREW[e[1]]?[e[0],...HEBREW[e[1]]]:e; // words: a moment's text in the current language
+const yrs=n=>n===1?'שנה':n===2?'שנתיים':n<11?n+' שנים':n+' שנה';
+
+/* ---------- rules ---------- */
+const TIERS=[[100,['Halutz','חלוץ'],'#ffd23f','🟨'],[85,['Tzabar','צבר'],'#5fe0b0','🟩'],[60,['Vatik','ותיק'],'#a5dc5a','🟦'],[30,['Oleh','עולה'],'#ff9d4d','🟧'],[10,['Tourist','תייר'],'#ff7f8f','🟥'],[0,['Missed the bus','פספסת את האוטובוס'],'#b9c2d6','⬛']];
+const MEAN={100:['a pioneer: the exact year','חלוץ אמיתי: בדיוק השנה הנכונה'],85:['born here','נולד כאן'],60:['an old-timer','כבר מזמן כאן'],30:['a newcomer','רק הגיע'],10:['any other guess','כל ניחוש אחר'],0:['no answer in time','לא ענו בזמן']};
+const tier=s=>TIERS.find(t=>t[0]===s);
+const ROOM=[3,10,25]; // years off allowed for 85, 60 and 30 points
+const score=(y,g)=>{if(g==null)return 0;const d=Math.abs(y-g),r=ROOM;return d===0?100:d<=r[0]?85:d<=r[1]?60:d<=r[2]?30:10};
+const ERAS=[[1860,['Ottoman days',"התקופה העות'מאנית"]],[1917,['Mandate years',"תקופת המנדט"]],[1948,['Young state',"המדינה הצעירה"]],[1967,['Growing up',"מתבגרים"]],[1990,['Start-up nation',"אומת הסטארט-אפ"]]];
+// Each era takes the same 140 points to cross, so a good guess or two always reaches somewhere new.
+const SPAN=700/ERAS.length, eraAt=p=>Math.max(0,Math.min(ERAS.length-1,Math.floor(p/SPAN)));
+const yearAt=p=>{const i=eraAt(p),a=ERAS[i][0],b=ERAS[i+1]?.[0]??NOW;return Math.round(a+(b-a)*(p/SPAN-i))};
+const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const shuf=(a,r)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const SORTED=[...EVENTS].sort((a,b)=>a[0]-b[0]), N=SORTED.length, BANDS=Array.from({length:7},(_,i)=>SORTED.slice(Math.floor(i*N/7),Math.floor((i+1)*N/7)));
+const dayNo=(d=new Date())=>Math.max(1,Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2026,11,24))/864e5)+1);
+// One moment from each seventh of the timeline, with no repeats until the pool runs out.
+const daily=n=>{const len=Math.floor(N/7),cyc=Math.floor((n-1)/len),k=(n-1)%len;return shuf(BANDS.map((b,i)=>shuf(b,rng(cyc*97+i*13+5))[k]),rng(n*7919))};
+const random7=()=>{let seen=load('seen',[]);const out=BANDS.map(b=>{const f=b.filter(e=>!seen.includes(e[1]));const p=f.length?f:b;return p[Math.random()*p.length|0]});save('seen',[...seen,...out.map(e=>e[1])].slice(-Math.floor(N*.7)));return shuf(out,Math.random)};
+const byText=t=>EVENTS.find(e=>e[1]===t);
+
+/* ---------- sound ---------- */
+let ac,sound=load('sound',true);
+const beep=(notes,type='square',len=.09,vol=.05)=>{if(!sound)return;try{ac??=new AudioContext();ac.resume();notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*len;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len*1.4);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len*1.5)})}catch{}};
+const showSound=()=>{$('snd').innerHTML=`<svg viewBox="0 0 16 14" width="24" height="21" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 5h3V4h1V3h1V2h1V1h1v12H6v-1H5v-1H4v-1H3V9H0z"/>${sound?'<path d="M9 5h1v4H9zM11 3h1v8h-1zM13 1h1v12h-1z"/>':'<path d="M9 4h1v1h1v1h1v1h1V6h1V5h1V4h1v1h-1v1h-1v1h-1v1h1v1h1v1h1v1h-1v-1h-1V9h-1V8h-1v1h-1v1h-1v1H9v-1h1V9h1V8h1V7h-1V6h-1V5H9z"/>'}</svg>`;$('snd').title=sound?L('Sound is on','הצליל פועל'):L('Sound is off','הצליל כבוי');$('snd').setAttribute('aria-label',L('Sound','צליל'));$('snd').setAttribute('aria-pressed',sound)};
+$('snd').onclick=()=>{sound=!sound;save('sound',sound);showSound();beep([660])};
+
+/* ---------- pixel world ---------- */
+const cv=$('c');let x=cv.getContext('2d'),W=0,H=0,G=0,S=3;
+const PX=4.2; // art pixels walked per point
+let floor=168,lift=0,liftTo=0; // on upright phones the ground rises to stay above the answer card
+const raise=()=>{liftTo=phase==='result'&&touch&&!document.documentElement.classList.contains('flat')?Math.max(0,$('card').offsetHeight+34-floor):0};
+const fit=()=>{const w=innerWidth,h=innerHeight;S=Math.max(2,Math.round(Math.min(h/210,w/120)));const flat=h<=480&&w>h;floor=flat?(touch?60:112):touch?316:168;document.documentElement.classList.toggle('flat',flat);W=Math.ceil(w/S);H=Math.ceil(h/S);cv.width=W;cv.height=H;cv.style.transformOrigin=`${(W*.24+6)*S}px ${H*S-Math.round(floor/S)*S-8*S}px`;G=H-Math.round(floor/S)};addEventListener('resize',()=>{fit();raise();lift=liftTo;G=H-Math.round((floor+lift)/S)});fit();
+const R=(c,a,b,w,h)=>{x.fillStyle=c;x.fillRect(Math.round(a),Math.round(b),Math.round(w),Math.round(h))};
+const disc=(c,cx,cy,r)=>{for(let i=-r;i<=r;i++){const w=Math.round(Math.sqrt(r*r-i*i));R(c,cx-w,cy+i,w*2,1)}};
+const dome=(c,cx,base,r)=>{for(let i=0;i<=r;i++){const w=Math.round(Math.sqrt(r*r-i*i));R(c,cx-w,base-i,w*2,1)}};
+const line=(c,a,b,d,e)=>{const n=Math.max(Math.abs(d-a),Math.abs(e-b),1);for(let i=0;i<=n;i++)R(c,a+(d-a)*i/n,b+(e-b)*i/n,1,1)};
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), mix=(a,b,t)=>{a=hex(a);b=hex(b);return'#'+a.map((v,i)=>Math.round(v+(b[i]-v)*t).toString(16).padStart(2,'0')).join('')};
+// sky top, sky low, sea, far hills, near hills, kerb, road
+const PAL=[['#6f86c4','#ffdba6','#7fb0c0','#dcae80','#b98355','#ecd0a0','#cda06a'],['#3a97cf','#d6f1e2','#3fa6b8','#a3c6a0','#6c9c66','#f0dfb4','#c0a87a'],['#1d78cc','#b5e6f2','#1f93c0','#cdbb7e','#7da34c','#e6c88c','#8f8776'],['#4a3d86','#ff9f5c','#c0607a','#ad5a6c','#77405f','#dc9f70','#5f5661'],['#141a4a','#d2608c','#54408a','#5b3c7a','#34285e','#8a76a0','#2e2a4b']];
+const pal=p=>{const e=eraAt(p),nx=ERAS[e+1]?(e+1)*SPAN:1e9,t=Math.max(0,Math.min(1,1-(nx-p)/45));return t?PAL[e].map((c,i)=>mix(c,PAL[e+1][i],t)):PAL[e]};
+const tree=(a,c,d)=>{R('#6b4a30',a+6,G-9,3,9);disc(d,a+7,G-13,7);disc(c,a+6,G-15,5)};
+const P={
+palm:[16,a=>{for(let i=0;i<22;i++)R(i%3?'#8a6238':'#6d4b2a',a+7+Math.sin(i/9)*2,G-i,2,1);const c=a+9,t=G-23;[[-8,3],[-6,-3],[6,-3],[8,3],[-3,5],[4,5]].forEach(([u,v])=>{line('#2f7d4a',c,t,c+u,t+v);line('#3f9a58',c,t-1,c+u,t+v-1)});R('#c8772d',c-1,t+1,2,2)}],
+olive:[15,a=>tree(a,'#9bab7a','#76885e')],
+orange:[15,a=>{tree(a,'#3f9a4c','#2c7a3e');[[3,-14],[8,-17],[10,-12],[5,-10]].forEach(([u,v])=>R('#ff8a1f',a+u,G+v,2,2))}],
+cypress:[8,a=>{for(let i=0;i<28;i++){const w=1+Math.min(i/4,3.2);R('#28593f',a+4-w,G-30+i,w*2,1);R('#3a7553',a+4-w,G-30+i,w,1)}R('#5a4028',a+3,G-3,2,3)}],
+mill:[34,a=>{for(let i=0;i<30;i++){const w=8+i/6;R('#e6d3ae',a+17-w,G-30+i,w*2,1);R('#c4a97e',a+17+w*.35,G-30+i,w*.65,1)}dome('#5d6b80',a+17,G-30,8);R('#6b4a30',a+14,G-8,6,8);R('#54452f',a+15,G-22,4,4);const t=calm?.5:clock*.5,cx=a+17,cy=G-31;for(let k=0;k<4;k++){const g=t+k*Math.PI/2,u=Math.cos(g),v=Math.sin(g);line('#6b4a30',cx,cy,cx+u*17,cy+v*17);for(let i=6;i<17;i+=2)R('#fff6e0',cx+u*i-v*2,cy+v*i+u*2,2,2)}}],
+wall:[86,a=>{dome('#e8b93c',a+58,G-31,9);R('#4a86a8',a+48,G-31,20,6);R('#f0d58a',a+57,G-43,1,4);R('#d8bd8c',a,G-25,86,25);for(let i=0;i<86;i+=8)R('#d8bd8c',a+i,G-29,5,4);for(let j=0;j<5;j++){R('#c4a573',a,G-20+j*5,86,1);for(let i=0;i<9;i++)R('#c4a573',a+(i*9+j%2*4)%84,G-23+j*5,1,3)};R('#c9ae7c',a+18,G-34,24,34);for(let i=18;i<42;i+=6)R('#c9ae7c',a+i,G-37,4,3);R('#4f3b28',a+25,G-13,10,13);dome('#4f3b28',a+30,G-13,5);R('#7a5c3a',a+29,G-28,2,5)}],
+stone:[24,a=>{R('#e3cda2',a,G-15,24,15);R('#c9ae7c',a+16,G-15,8,15);dome('#efe0bd',a+8,G-15,7);R('#3d6f94',a+4,G-10,4,5);R('#6b4a30',a+12,G-9,5,9)}],
+clock:[16,a=>{R('#ddc597',a+2,G-34,12,34);R('#bfa270',a+10,G-34,4,34);R('#eedcb4',a+1,G-36,14,3);disc('#fff',a+8,G-28,4);line('#222',a+8,G-28,a+8,G-31);line('#222',a+8,G-28,a+10,G-28);for(let i=0;i<7;i++)R('#5d8a72',a+8-i*.8,G-43+i,i*1.6+1,1);R('#6b4a30',a+5,G-9,6,9)}],
+bau:[42,a=>{R('#fbf7ea',a,G-34,42,34);R('#d9d5c8',a+30,G-34,12,34);R('#fff',a+28,G-38,8,4);for(let j=0;j<3;j++){const y=G-30+j*10;R('#4d6d80',a+3,y,18,4);R('#fff',a-3,y+4,27,3);R('#c3beb0',a-3,y+7,27,1);R('#4d6d80',a+33,y,4,5)}R('#7a5c3a',a+24,G-7,5,7)}],
+tower:[42,a=>{line('#6b4a30',a+12,G,a+16,G-30);line('#6b4a30',a+28,G,a+24,G-30);line('#6b4a30',a+13,G-8,a+25,G-20);line('#6b4a30',a+27,G-8,a+15,G-20);R('#9a7048',a+12,G-38,16,9);R('#6b4a30',a+10,G-41,20,3);disc('#ffe58a',a+20,G-34,2);for(let i=0;i<42;i+=3){R(i%2?'#a57b50':'#8d653f',a+i,G-11,3,11);R('#a57b50',a+i+1,G-12,1,1)}}],
+kiosk:[22,a=>{R('#f4eede',a+2,G-15,18,15);R('#335',a+5,G-12,12,6);R('#ff8a1f',a+7,G-8,2,2);R('#ff8a1f',a+10,G-8,2,2);for(let i=0;i<22;i+=4){R('#e04848',a+i,G-18,2,4);R('#fff',a+i+2,G-18,2,4)}}],
+tent:[30,a=>{for(let i=0;i<14;i++){R('#e9e0c8',a+15-i,G-14+i,i*2,1);R('#c9bd9d',a+15,G-14+i,i,1)}for(let i=0;i<8;i++)R('#5b4c38',a+13-i*.3,G-8+i,i*.7+1,1)}],
+water:[24,a=>{[4,11,18].forEach(i=>R('#b9b4a5',a+i,G-28,2,28));R('#d9d4c4',a+3,G-16,18,2);R('#f2eee0',a+1,G-42,22,14);R('#c9c3b2',a+15,G-42,8,14);R('#2f6fc0',a+1,G-37,22,3);dome('#dcd6c5',a+12,G-42,9)}],
+roof:[28,a=>{R('#f6f0df',a+2,G-13,24,13);R('#d8d0bb',a+19,G-13,7,13);for(let i=0;i<8;i++)R(i%2?'#d9583c':'#c24a31',a+7-i,G-21+i,14+i*2,1);R('#4d7d99',a+5,G-9,5,5);R('#6b4a30',a+13,G-8,4,8)}],
+shikun:[50,a=>{for(let i=2;i<50;i+=9)R('#9a8f8a',a+i,G-6,3,6);R('#e2cdb8',a,G-46,50,40);R('#bfa592',a+38,G-46,12,40);for(let j=0;j<4;j++)for(let i=0;i<4;i++){R((i*3+j*5)%4?'#574a63':'#ffd98a',a+4+i*11,G-43+j*10,5,5);R('#fff4e6',a+3+i*11,G-38+j*10,8,2)}for(let i=5;i<44;i+=13){R('#f7f7f7',a+i,G-52,5,4);line('#2d3b66',a+i+5,G-51,a+i+9,G-47)}}],
+hut:[24,a=>{R('#c98a50',a+4,G-13,2,13);R('#c98a50',a+17,G-13,2,13);line('#c98a50',a+5,G-2,a+18,G-12);R('#2f9fd0',a+2,G-23,19,11);R('#ffe9b8',a+5,G-21,12,5);R('#fff',a,G-26,23,3);R('#e04848',a+21,G-34,4,3);R('#fff',a+20,G-34,1,9)}],
+azrieli:[92,a=>{const w=(u,v,c)=>{for(let j=0;j<v/5-2;j++)for(let i=0;i<u/4-1;i++)if((i*7+j*11+u)%5>1)R(c,i*4+3+a0,G-v+4+j*5,2,2)};let a0=a;R('#8f9fd0',a,G-84,24,84);R('#6d7cb4',a+17,G-84,7,84);w(24,84,'#ffe08a');a0=a+30;R('#7f90c6',a0,G-76,24,76);R('#5c6ba6',a0+12,G-76,12,76);w(24,76,'#cfe8ff');a0=a+60;R('#9aa8d8',a0,G-66,26,66);R('#7484bd',a0+19,G-66,7,66);w(26,66,'#ffe08a');R('#4c558f',a-2,G-10,92,10);for(let i=2;i<86;i+=8)R('#ffd98a',a+i,G-7,5,4)}],
+glass:[24,a=>{R('#4d74b0',a,G-58,24,58);for(let j=0;j<11;j++){R('#7fb4e0',a+1,G-56+j*5,15,2);R('#5d8cc4',a+16,G-56+j*5,7,2)}R('#d6eaff',a+11,G-66,1,8);R('#ff5d6c',a+11,G-67,1,1)}],
+bridge:[84,a=>{line('#fff',a+38,G-12,a+30,G-40);line('#fff',a+39,G-12,a+31,G-40);line('#fff',a+30,G-40,a+44,G-66);line('#fff',a+31,G-40,a+45,G-66);for(let i=0;i<9;i++)line('#b9c6f0',a+31+i*1.5,G-41-i*2.8,a+44+i*5,G-12);R('#e6ebff',a,G-13,84,3);R('#7b83b5',a,G-10,84,1);R('#8f97c8',a+6,G-10,3,10);R('#8f97c8',a+74,G-10,3,10);R('#cfd6ee',a+50,G-20,22,7);for(let i=0;i<5;i++)R('#39406f',a+52+i*4,G-18,3,3)}],
+};
+const PLAN=[['stone','olive','mill','palm','wall','olive','stone','cypress','clock','palm','stone'],['orange','tower','cypress','bau','kiosk','palm','bau','orange'],['tent','orange','water','roof','tent','orange','roof'],['shikun','palm','kiosk','hut','shikun','palm'],['azrieli','palm','bridge','hut','glass','palm']];
+const WORLD=[];{const r=rng(48);let a=-70,k=0,e0=0;while(a<700*PX+900){const e=eraAt(Math.max(0,Math.min(700,a/PX)));if(e!==e0){e0=e;k=0}const n=PLAN[e][k++%PLAN[e].length];WORLD.push([a,n]);a+=P[n][0]+10+r()*20}}
+const MAN=['....bbbb....','...bbbbbb...','..bbbbbbbb..','.dddddddddd.','dddddddddddd','...hssssss..','..hsskssks..','..hssssssss.','...ssssss...','....ssss....','..cccccccc..','.sccccccccs.','.sccccccccs.','.s.cccccc.s.','...pppppp...','...pppppp...'];
+const MC={b:'#f4ead0',d:'#d3c39a',h:'#5a3825',s:'#eeb98a',k:'#1b1b2b',c:'#2f6fd0',p:'#c79a58'};
+// pose: 1 = seated (the ride draws the legs), 2 = standing with an arm reaching forward (the ride draws it)
+const man=(a,b,step,pose)=>{(pose===1?MAN.slice(0,13):MAN).forEach((r,j)=>[...r].forEach((c,i)=>{if(MC[c]&&!(pose&&j>10&&i===10))R(MC[c],a+i,b-20+j,1,1)}));if(pose===1)return;const s=step==null?0:Math.sin(step)*2;R('#eeb98a',a+4+s,b-4,2,3);R('#eeb98a',a+7-s,b-4,2,3);R('#7a4a26',a+4+s,b-1,3,1);R('#7a4a26',a+7-s,b-1,3,1)};
+const wheel=(a,b,r,t)=>{disc('#20202c',a,b,r);if(r>2)disc('#9aa0b0',a,b,r-2);line('#20202c',a-Math.cos(t)*(r-1),b-Math.sin(t)*(r-1),a+Math.cos(t)*(r-1),b+Math.sin(t)*(r-1))};
+const limb=(c,...p)=>{for(let i=0;i<p.length-2;i+=2){line(c,p[i],p[i+1],p[i+2],p[i+3]);line(c,p[i]+1,p[i+1],p[i+2]+1,p[i+3])}};
+let empty=false; // true while a ride is drawn with nobody on it
+const hips=(...q)=>{if(!empty)R(MC.p,...q)};
+const leg=(hx,hy,kx,ky,fx,fy)=>{if(empty)return;limb(MC.p,hx,hy,kx,ky);limb(MC.s,kx,ky+1,fx,fy-1);R('#7a4a26',fx,fy,3,1)};
+const arm=(x1,y1,x2,y2)=>{if(empty)return;limb(MC.c,x1,y1,(x1+x2)/2,(y1+y2)/2);limb(MC.s,(x1+x2)/2,(y1+y2)/2,x2,y2)};
+// Each era has its own ride: [seat height, part behind the rider, part in front, rider's pose]
+const RIDE=[
+[13,(a,b,t,go)=>{const l=Math.sin(t)*2*go,still=go<.1&&!calm,h=still&&Math.sin(clock*1.5)>.5?1:0,f=still&&Math.sin(clock*2.3)>.75?2:0;[[2,l],[6,-l],[15,-l],[19,l]].forEach(([u,v])=>R('#a87840',a-6+u+v,b-9,2,9));R('#c9965a',a-6,b-17,24,9);dome('#c9965a',a+6,b-17,4);R('#c9965a',a+17,b-22+h,3,9);R('#c9965a',a+17,b-25+h,8,4);R('#a87840',a+18,b-26+h,1,1);R('#1b1b2b',a+21,b-24+h,1,1);line('#a87840',a-7,b-15,a-7-f,b-10);R('#c0392b',a-1,b-20,14,3);R('#c0392b',a+1,b-17,10,6);R('#ffd23f',a+1,b-11,10,1);R('#ffd23f',a-1,b-18,14,1)},
+ (a,b)=>{hips(a+2,b-21,8,2);leg(a+6,b-20,a+8,b-15,a+8,b-10);line('#5a3825',a+13,b-21,a+18,b-22);arm(a+8,b-23,a+12,b-21)},1],
+[8,(a,b,t)=>{wheel(a-4,b-5,5,t);wheel(a+17,b-5,5,t);const f=[a+6-Math.cos(t)*2.4,b-4-Math.sin(t)*2.4];leg(a+4,b-14,(a+4+f[0])/2+4,(b-14+f[1])/2-1,f[0],f[1])},
+ (a,b,t)=>{line('#c0392b',a-4,b-5,a+3,b-11);line('#c0392b',a+3,b-11,a+13,b-11);line('#c0392b',a+13,b-14,a+17,b-5);line('#c0392b',a+3,b-12,a+6,b-5);line('#c0392b',a+6,b-5,a+13,b-11);R('#20202c',a+1,b-13,6,1);R('#20202c',a+12,b-15,4,1);hips(a+2,b-15,7,2);const f=[a+6+Math.cos(t)*2.4,b-4+Math.sin(t)*2.4];leg(a+5,b-14,(a+5+f[0])/2+4,(b-14+f[1])/2-1,f[0],f[1]);arm(a+8,b-18,a+13,b-16)},1],
+[8,(a,b)=>{R('#20202c',a-1,b-20,2,7);R('#20202c',a-1,b-14,10,2);R('#2f8f4a',a-4,b-12,18,6);R('#20202c',a+20,b-21,2,7)},
+ (a,b,t)=>{hips(a+2,b-15,7,2);leg(a+6,b-14,a+10,b-14,a+10,b-9);R('#2f8f4a',a+13,b-15,13,9);R('#4fb06a',a+13,b-15,13,1);R('#1f6d36',a+13,b-8,13,2);R('#1f6d36',a+16,b-13,1,4);R('#1f6d36',a+19,b-13,1,4);R('#ffe58a',a+25,b-13,2,2);line('#20202c',a+13,b-15,a+12,b-18);arm(a+8,b-18,a+11,b-18);wheel(a-1,b-7,7,t);wheel(a+22,b-4,4,t);R('#2f8f4a',a-7,b-16,8,2)},1],
+[1,(a,b,t)=>{R('#7a4a26',a-3,b-13,3,6);line('#9fb4c8',a+16,b-10,a+13,b-18);R('#cfe6f2',a+13,b-18,2,1)},(a,b,t)=>{R('#f2f2ea',a-11,b-10,37,3);R('#f2f2ea',a-10,b-11,14,1);R('#d65a2f',a-11,b-7,37,4);R('#a8401d',a-11,b-4,37,1);R('#b9b9ae',a+13,b-10,1,6);R('#fff',a+9,b-7,3,1);R('#ffe58a',a+24,b-9,2,2);R('#c62e3a',a-11,b-9,1,2);R('#c9ccd6',a+24,b-4,3,1);wheel(a-3,b-3,3,t);wheel(a+18,b-3,3,t)},1],
+[3,(a,b,t)=>{R('#39e0b0',a,b-3,18,2);wheel(a,b-2,2,t);wheel(a+19,b-2,2,t)},
+ (a,b)=>{line('#dfe6ff',a+18,b-3,a+16,b-15);line('#aab4d8',a+19,b-3,a+17,b-15);R('#20202c',a+13,b-16,5,1);R('#fff',a+18,b-13,2,2);arm(a+8,b-13,a+13,b-15)},2]];
+const F={0:'757',1:'262',2:'616',3:'717',4:'571',5:'747'};
+const DIG={0:[7,5,5,5,7],1:[2,6,2,2,7],2:[7,1,7,4,7],3:[7,1,7,1,7],4:[5,5,7,1,1],5:[7,4,7,1,7],6:[7,4,7,5,7],7:[7,1,1,2,2],8:[7,5,7,5,7],9:[7,5,7,1,7],'+':[0,2,7,2,0],'?':[7,1,3,0,2]};
+const num=(s,a,b,c,z=1)=>[...String(s)].forEach((d,i)=>DIG[d]?.forEach((r,j)=>{for(let k=0;k<3;k++)if(r&4>>k)R(c,a+(i*4+k)*z,b+j*z,z,z)}));
+/* The exact-year launch: lights down and zoom in, boosters fire, flight, landing. Seconds per part. */
+const LAUNCH={charge:1.7,fly:2.6,land:1}, LAUNCH_T=LAUNCH.charge+LAUNCH.fly+LAUNCH.land;
+let boost=null,smoke=[],gold=0;
+const ease=k=>k<.5?2*k*k:1-(2-2*k)**2/2;
+const puff=(n,spread,lift)=>{for(let i=0;i<n;i++)smoke.push({w:pos*PX+6+(Math.random()-.5)*8,y:G+1-lift,vx:(Math.random()-.5)*spread,vy:-Math.random()*7,l:1,r:2+Math.random()*3})};
+const launchAt=t=>{const{charge:C,fly:F,land:L}=LAUNCH,wob=Math.sin(clock*40)>0?1:0;
+ if(t<C){const k=t/C;return{part:0,go:0,dark:ease(Math.min(1,k*1.25)),zoom:1+.32*ease(k),alt:k>.75?(k-.75)*12:0,fire:k>.4?(k>.7||wob?(k-.3)*1.2:0):0,shake:k>.4?wob:0,tilt:0}}
+ if(t<C+F){const k=(t-C)/F;return{part:1,go:ease(k),dark:1,zoom:1.32-.14*Math.sin(Math.PI*k),alt:3+36*Math.sin(Math.PI*Math.min(1,k*1.02))**.7,fire:1,shake:0,tilt:Math.sin(Math.PI*k)*5}}
+ const k=Math.min(1,(t-C-F)/L);return{part:2,go:1,dark:1-ease(k),zoom:1.32-.32*ease(k),alt:Math.max(0,3-k*9),fire:k<.35?.6:0,shake:0,tilt:0}};
+const rocket=(a,b,o)=>{b=Math.round(b);a+=o.shake;
+ if(o.part===1&&o.tilt>1)[[11,.3],[21,.15]].forEach(([u,v])=>{x.globalAlpha=v;man(a-Math.round(u*o.tilt/5),b+(o.go<.5?u/5:-u/6),null);x.globalAlpha=1});
+ boosters(a,b,o);man(a,b,null)};
+const boosters=(a,b,o)=>{for(const u of[-3,12]){if(o.fire)for(let i=0;i<13*o.fire;i++){const w=Math.max(1,3-i/4);R(i<3?'#fff6c8':i<6?'#ffd23f':i<9?'#ff8a1f':'#e0452f',a+u+1.5-w/2-o.tilt*i/9+(Math.random()-.5)*1.4,b-2+i,w,1)}
+  R('#e9edf7',a+u,b-11,3,8);R('#aab4cf',a+u+2,b-11,1,8);R('#d6353f',a+u,b-13,3,2);R('#d6353f',a+u+1,b-14,1,1);R('#5b6787',a+u,b-3,3,1)}
+ R('#5b6787',a,b-9,12,1)};
+// He stays on his ride all game. Wheels and legs turn with the distance covered, so they start and stop with him.
+const SWAP=.6;let rideNow=0,swap=0,spin=0,go=0,seat=RIDE[0][0],wasPos=0;
+const steer=dt=>{const step=(pos-wasPos)*PX,jump=Math.abs(step)>60;wasPos=pos;if(!jump)spin+=step*.075;
+ go+=((jump||!dt?0:Math.min(1,Math.abs(step)/dt/45))-go)*Math.min(1,dt*12);const era=eraAt(pos);
+ if(trip?.rocket){swap=0;if(boost?.part===2)rideNow=era}
+ else if(swap>0){swap-=dt;if(swap<SWAP/2)rideNow=era}
+ else if(era!==rideNow){if((trip||dev.ride)&&!calm)swap=SWAP;else{rideNow=era;seat=RIDE[era][0]}}
+ const to=RIDE[rideNow][0];if(trip?.rocket&&boost)seat=RIDE[rideNow][0]+(RIDE[eraAt(trip.to)][0]-RIDE[rideNow][0])*boost.go;else seat+=(to-seat)*Math.min(1,dt*14)};
+const mount=(e,a,rider)=>{const v=RIDE[e],b=G+3;empty=!rider;v[1](a,b,spin,go);if(rider)man(a,b-v[0],null,v[3]);v[2](a,b,spin,go);empty=false};
+// The dust that hides one ride turning into the next.
+const PUFFS=[[-1,-31,8],[8,-33,8],[16,-29,7],[-8,-19,9],[2,-20,10],[13,-20,10],[23,-18,8],[-14,-6,8],[-5,-6,10],[5,-6,10],[15,-6,10],[25,-6,10],[33,-4,6]];
+const cloud=(a,k,c)=>PUFFS.forEach(([u,v,r],i)=>{const q=Math.max(0,Math.min(1,k*1.16-(-v/33)*.16)),z=Math.min(1,Math.sin(Math.PI*q)*1.5);if(z>.05)disc(mix(c,'#ffffff',.34+(i*5%4)*.1),Math.round(a+u+(u-8)*q*.2),Math.round(G+v+(v>-8?0:-q*3)),Math.round(r*z))});
+let clock=0,pos=0,base=0,flag=null,flagC='#fff',bits=[];
+const pop=cols=>{if(calm)return;const a=W*.24;for(let i=0;i<70;i++)bits.push([a+6,G-26,(Math.random()-.5)*90,-30-Math.random()*70,(cols||['#fff','#2f6fd0','#ff8a1f','#ffd23f'])[i%4],1.8])};
+const GOLD=['#ffd23f','#fff2b0','#ffb52e','#fff'];
+const draw=dt=>{
+ if(lift!==liftTo){lift+=(liftTo-lift)*Math.min(1,dt*8);if(calm||Math.abs(liftTo-lift)<1)lift=liftTo;G=H-Math.round((floor+lift)/S)}
+ const p=pal(pos),cam=pos*PX-W*.24,hz=G-Math.round((G)*.17);
+ for(let i=0;i<11;i++){const y=Math.floor(i*hz/11);R(mix(p[0],p[1],i/10),0,y,W,Math.ceil(hz/11)+1)}
+ const e=pos/700, sy=hz*(.72-1.9*e*(1-e)+.1*e), sx=W*(.86-.2*e);disc(mix(p[1],'#ffffff',.35),sx,sy,13);disc(e>.55?'#ffc48a':'#fffbe0',sx,sy,10);
+ if(e>.72)for(let i=0;i<40;i++)if((i*7+(clock|0))%9)R('#ffffff',(i*i*31+i*17)%W,(i*i*7+i*37)%(hz*.5),1,1);
+ for(let i=0;i<9;i++){const w=26+i*7%17,span=W+90,a=((i*71-cam*.08-(calm?0:clock*(1+i%3)))%span+span)%span-60,y=hz*(.08+(i*29%50)/110),c=mix(p[1],'#ffffff',.45);R(c,a,y,w,4);R(c,a+5,y-3,w-13,3);R(c,a+9,y-5,w-24,2);R(mix(c,p[0],.3),a+2,y+4,w-5,1)}
+ R(p[2],0,hz,W,G-hz);for(let i=0;i<24;i++)R(mix(p[2],'#ffffff',.35),((i*53-cam*.15+(calm?0:Math.sin(clock+i)*3))%W+W)%W,hz+1+i%5*2,5,1);
+ for(let i=0;i<W;i++){const u=i+cam*.25,h=G*.05*(1.5+Math.sin(u/47)+.6*Math.sin(u/19+1));R(p[3],i,G-G*.09-h,1,G)}
+ for(let i=0;i<W;i++){const u=i+cam*.5,h=G*.035*(1.4+Math.sin(u/31+2)+.4*Math.sin(u/9));R(p[4],i,G-G*.03-h,1,G)}
+ for(const[a,n]of WORLD){const s=a-cam;if(s<W+4&&s+P[n][0]>-12)P[n][1](Math.round(s))}
+ R(p[5],0,G,W,5);R(mix(p[5],'#000000',.25),0,G+5,W,1);R(p[6],0,G+6,W,H);
+ for(let i=-1;i<W/22+1;i++)R(mix(p[6],'#ffffff',.35),i*22-((cam%22)+22)%22,G+12,10,1);
+ const a=Math.round(W*.24);
+ if(boost?.dark){const cx=a+6,cy=G-10-boost.alt*.8,g=x.createRadialGradient(cx,cy,14,cx,cy,105);g.addColorStop(0,'rgba(9,11,38,0)');g.addColorStop(1,`rgba(9,11,38,${.74*boost.dark})`);x.fillStyle=g;x.fillRect(0,0,W,H);
+  if(boost.fire){const h=x.createRadialGradient(cx,cy+12,1,cx,cy+12,30);h.addColorStop(0,`rgba(255,150,60,${.5*boost.fire})`);h.addColorStop(1,'rgba(255,150,60,0)');x.fillStyle=h;x.fillRect(0,0,W,H)}
+  if(boost.part===1)for(let i=0;i<7;i++)R('rgba(255,255,255,.35)',W-(clock*260+i*61)%(W+40),G-22-(i*17)%62,12+i%3*6,1)}
+ smoke=smoke.filter(q=>{q.w+=q.vx*dt;q.y+=q.vy*dt;q.vx*=1-1.4*dt;q.l-=dt*.75;const z=q.r+(1-q.l)*5;R(`rgba(196,192,214,${Math.max(0,q.l)*.6})`,q.w-cam-z/2,q.y-z,z,z);return q.l>0});gold=Math.max(0,gold-dt);
+ if(!calm)for(let i=0;i<Math.round(go*4)&&!(boost?.alt>0);i++)R(mix(p[5],'#ffffff',.3),a-10-(clock*50+i*9)%26,G-1-(clock*17+i*5)%8,2,2);
+ if(boost&&trip){const to=eraAt(trip.to),u=a+boost.shake;
+  if(boost.alt<=0){mount(rideNow,u,true);boosters(u,G+3-RIDE[rideNow][0],boost)}
+  else{if(boost.part===2||to===rideNow)mount(rideNow,a,false);else{mount(rideNow,Math.round(a-(pos-trip.from)*PX),false);mount(to,Math.round(a+(trip.to-pos)*PX),false)}
+   rocket(a,G+3-seat-boost.alt,boost)}}
+ else{mount(rideNow,a,true);if(swap>0)cloud(a,1-swap/SWAP,p[5])}
+ if(flag!=null){const w=String(flag).length*4+5,y=Math.round(G-seat-31-(boost?.alt||0));R('#6b4a30',a+6,y+8,1,8);R('#10203f',a+6-w/2-1,y-2,w+2,11);R(flagC,a+6-w/2,y-1,w,9);num(flag,a+6-w/2+3,y+1,'#10203f');if(gold>0&&!trip){const g=y-15;num('+100',a-9,g+1,'#8a5200',2);num('+100',a-10,g,'#ffd23f',2)}}
+ bits=bits.filter(b=>{b[0]+=b[2]*dt;b[1]+=b[3]*dt;b[3]+=90*dt;b[5]-=dt;R(b[4],b[0],b[1],2,2);return b[5]>0});
+};
+
+/* ---------- game ---------- */
+let run=null,phase='home',left=0,trip=null,last=performance.now();
+let eraNow=0,arrived=-1e9;
+const arrive=e=>{arrived=performance.now();const[a,b,c]=$('arrive').children;a.textContent=L('Now entering','נכנסים אל');b.textContent=L(...ERAS[e][1]);c.textContent=`${ERAS[e][0]} ${L('to','עד')} ${ERAS[e+1]?.[0]??L('today','היום')}`;$('arrive').hidden=true;void $('arrive').offsetWidth;$('arrive').hidden=false;beep([587,784],'triangle',.12,.06)};
+const watchEra=()=>{const e=eraAt(pos);if(e!==eraNow){eraNow=e;if(e&&(trip||dev.ride))arrive(e)}if(!$('arrive').hidden&&performance.now()-arrived>2200)$('arrive').hidden=true};
+const hud=()=>{$('era').innerHTML=yearAt(pos)+'<span>&nbsp;· '+L(...ERAS[eraAt(pos)][1])+'</span>';$('pts').textContent=Math.round(pos)+L(' pts'," נק'")};
+const pips=()=>{$('pips').innerHTML=run.q.map((_,i)=>`<i class="${i===run.a.length&&phase==='ask'?'now':''}" ${run.a[i]?`style="background:${tier(run.a[i].s)[2]}"`:''}></i>`).join('');$('pips').setAttribute('aria-label',L('Moment ','אירוע ')+Math.min(7,run.a.length+(phase==='ask'?1:0))+L(' of 7',' מתוך 7'))};
+const sum=()=>run.a.reduce((n,a)=>n+a.s,0);
+const keep=()=>save(run.day?'daily':'free',run);
+const show=v=>{trip=null;tl=null;liftTo=0;arrived=-1e9;$('arrive').hidden=true;gold=0;swap=0;dev.ride=false;$('home').hidden=v!=='home';$('play').hidden=v!=='play';$('over').hidden=v!=='over';$('hud').hidden=v!=='play'};
+const begin=r=>{run=r;pos=base=sum();eraNow=eraAt(pos);flag=null;run.a.length>=7?finish():ask()};
+const ask=()=>{phase='ask';flag=null;base=pos=sum();const e=byText(run.q[run.a.length]);if(!e){home();return}
+ show('play');$('card').classList.remove('result');$('ask').hidden=false;$('ans').hidden=true;$('card').hidden=false;$('dock').hidden=false;$('q').textContent=words(e)[1]+L(' in…',' בשנת…');$('hint').textContent=words(e)[2]+(dev.answers?` (answer: ${e[0]})`:'');$('year').value='';if(!run.ends||run.asked!==run.a.length){run.asked=run.a.length;run.ends=Date.now()+SECS*1000;keep()}
+ left=dev.on?SECS:Math.max(0,Math.min(SECS,(run.ends-Date.now())/1000));$('time').className=left<=5?'low':'';$('time').textContent=Math.ceil(left);hud();pips();if(!touch)$('year').focus()};
+const pace=s=>({t:0,rocket:s===100&&!calm,d:calm?.5:s===100?LAUNCH_T:s?1+s*.024:.8});
+const guess=v=>{if(phase!=='ask')return;const e=byText(run.q[run.a.length]),s=score(e[0],v);run.a.push({g:v,s});keep();phase='trip';$('card').hidden=$('dock').hidden=true;flag=v??'?';flagC=tier(s)[2];
+ trip={from:base,to:base+s,e,s,...pace(s)};pips();beep(s?[330,392,440]:[220,180,150],'square',.08)};
+// Your year shows first, then a marker counts its way left or right to the real one.
+// The line is zoomed so that a near miss still shows a gap.
+let tl=null;const HOLD=.8,SLIDE=1.1;
+const timeline=(y,g,T)=>{const d=g==null?0:g-y,span=Math.max(12,Math.abs(d)*1.7),at=v=>50+(v-y-d/2)/span*100,A=at(y),Q=g==null?A:at(g);tl={t:0,y,g:g??y,A,Q,c:0};
+ return`<div id="tl" role="img" aria-label="${g==null?'':L(`You said ${g}. `,`הניחוש: ${g}. `)}${L('The answer is','התשובה:')} ${y}."><i class="axis"></i><i class="gap" id="gap" style="background:${T[2]}"></i>${g==null?'':`<div class="pt top" style="left:${Q}%;color:${T[2]}"><b>${g}</b></div>`}<div class="pt" id="real" style="left:${Q}%;visibility:hidden"><b></b></div></div>`};
+const slide=dt=>{tl.t+=dt;const k=calm?1:Math.max(0,Math.min(1,(tl.t-HOLD)/(tl.g===tl.y?.01:SLIDE)));if(!k)return;
+ const z=ease(k),at=tl.Q+(tl.A-tl.Q)*z,v=Math.round(tl.g+(tl.y-tl.g)*z),m=$('real');m.style.visibility='visible';m.style.left=at+'%';m.firstChild.textContent=v;$('gap').style.left=Math.min(at,tl.Q)+'%';$('gap').style.width=Math.abs(at-tl.Q)+'%';
+ if(k<1){if(tl.t-tl.c>.09){tl.c=tl.t;beep([420+z*260],'square',.03,.025)}return}
+ const f=tl.done;tl=null;m.classList.add('land');$('card').classList.add('told');f()};
+const reveal=()=>{$('arrive').hidden=true;const{e,s}=trip,a=run.a.at(-1),off=a.g==null?null:Math.abs(a.g-e[0]),T=tier(s);trip=null;pos=sum();phase='result';hud();
+ $('ask').hidden=true;$('ans').hidden=false;$('card').hidden=false;$('card').classList.add('result');$('card').classList.remove('told');
+ $('ans').innerHTML=`<h2>${esc(words(e)[1])}</h2>${timeline(e[0],a.g,T)}<p>${esc(words(e)[3])}</p><div id="nums"><span class="tag" style="background:${T[2]}"><bdi dir="ltr">+${s}</bdi> ${L(...T[1])}</span><span>${off===null?L('Time ran out','הזמן נגמר'):off===0?L('Spot on','בול!'):L(`${off} year${off>1?'s':''} off`,`הפרש של ${yrs(off)}`)}</span><button class="go" id="next">${run.a.length<7?L('Next','הבא'):L('See journey','לסיכום המסע')}</button></div>`;
+ tl.done=()=>{if(!e[5]&&s>=85){if(s<100||calm)pop();beep([523,659,784,1047],'square',.1)}else beep(s>=30?[392,494]:[262,220],'triangle',.13,.08)};
+ raise();
+ $('next').onclick=()=>run.a.length<7?ask():finish();$('next').focus({preventScroll:true})};
+const RANK=[600,450,300,150,0].map((v,i)=>[v,TIERS[i][1],TIERS[i][2]]);
+const record=()=>{const s=load('stats',{});if(!run.day||s.last>=run.day)return s;const n={played:(s.played||0)+1,streak:s.last===run.day-1?(s.streak||0)+1:1,best:Math.max(s.best||0,sum()),total:(s.total||0)+sum(),last:run.day};save('stats',n);return n};
+// How scores spread out. SAMPLE is made up: swap in real totals once people play.
+const SAMPLE={mean:385,sd:115};
+const bell=v=>Math.exp(-(((v-SAMPLE.mean)/SAMPLE.sd)**2)/2);
+const below=(()=>{const c=[0];for(let v=1;v<=700;v++)c.push(c[v-1]+bell(v-.5));return v=>Math.max(1,Math.min(99,Math.round(c[Math.round(v)]/c[700]*100)))})();
+let shown=0;
+const drawCurve=v=>{const g=$('curve');if(!g)return;shown=v;const w=g.clientWidth||320,h=210,m=18,b=h-30,top=44,X=q=>m+(w-2*m)*q/700,Y=q=>b-(b-top)*bell(q),c=RANK.find(k=>Math.round(v)>=k[0])[2];
+ const path=to=>{let d='';for(let q=0;q<to;q+=7)d+=`L${X(q).toFixed(1)} ${Y(q).toFixed(1)}`;return'M'+(d+`L${X(to).toFixed(1)} ${Y(to).toFixed(1)}`).slice(1)};
+ g.setAttribute('viewBox',`0 0 ${w} ${h}`);
+ g.innerHTML=`<path d="${path(700)}L${X(700)} ${b}L${X(0)} ${b}Z" fill="#2c56a5" opacity=".55"/><path d="${path(v)}L${X(v)} ${b}L${X(0)} ${b}Z" fill="${c}" opacity=".35"/><path d="${path(700)}" fill="none" stroke="#a9c1f0" stroke-width="3"/><path d="M${m} ${b}H${w-m}" stroke="#5b80c6" stroke-width="2"/>`+[0,100,200,300,400,500,600,700].map(q=>`<text x="${X(q)}" y="${b+20}" text-anchor="middle" fill="#cfe0ff" font-size="13">${q}</text>`).join('')+`<path d="M${X(v)} ${Y(v)}V${b}" stroke="${c}" stroke-width="3"/><rect x="${X(v)-7}" y="${Y(v)-7}" width="14" height="14" fill="${c}" stroke="#0e2f6b" stroke-width="3"/><text x="${X(v)}" y="${Y(v)-15}" text-anchor="middle" fill="${c}" class="you">${L('You','כאן')}</text>`;
+ $('beat').textContent=L(`Better than ${below(v)}% of travellers`,`יותר טוב מ-${below(v)}% מהמטיילים`)};
+addEventListener('resize',()=>drawCurve(shown));
+let tally=null,stickIn=0;
+const finish=()=>{phase='end';pos=sum();flag=null;const t=sum(),st=record(),r=RANK.find(k=>t>=k[0]);show('over');
+ $('sum').innerHTML=`<p>${run.day?L('Dorot, day ','דורות, יום ')+run.day:L('Endless journey','משחק חופשי')}</p><div id="score"><h1 id="total" aria-label="${t} ${L('out of','מתוך')} 700"><span id="count">${calm?t:0}</span><small> / 700</small></h1><p id="rank"${calm?' class="on"':''} style="background:${r[2]}">${L(...r[1])}</p></div><svg id="curve" height="210" role="img" aria-label="${L(`Score curve. ${t} points is better than ${below(t)}% of a sample of travellers.`,`עקומת הניקוד. ${t} נקודות, יותר טוב מ-${below(t)}% ממדגם המטיילים.`)}"></svg><p id="beat"></p>
+ <div class="btns">${run.day?'<button class="go" id="copy">'+L('Copy result','העתקת התוצאה')+'</button>':''}${run.day?'':`<button class="go" id="more">${L('Another journey','עוד מסע')}</button>`}<button class="alt" id="back">${L('Home','דף הבית')}</button></div>
+ <ol>${run.q.map((q,i)=>{const e=byText(q),a=run.a[i],T=tier(a.s);return e?`<li><b>${e[0]}</b><a href="https://${L('en','he')}.wikipedia.org/wiki/${encodeURIComponent(words(e)[4].replace(/ /g,'_'))}" target="_blank" rel="noopener">${esc(words(e)[1])}</a><span class="tag" style="background:${T[2]}">${a.s}</span><em>${a.g==null?L('You ran out of time','הזמן נגמר'):a.g===e[0]?L('Spot on','בול!'):L('You said ','הניחוש: ')+a.g}</em><div class="bar"><i style="width:${a.s}%;background:${T[2]}"></i></div></li>`:''}).join('')}</ol>
+ ${run.day?`<div id="stats"><div><b>${st.streak||1}</b><span>${L('day streak','ימים ברצף')}</span></div><div><b>${st.played||1}</b><span>${L('played','מסעות')}</span></div><div><b>${Math.round((st.total||t)/(st.played||1))}</b><span>${L('average','ממוצע')}</span></div><div><b>${st.best||t}</b><span>${L('best','שיא')}</span></div><div><b id="tick"></b><span>${L('until the next journey','עד המסע הבא')}</span></div></div>`:''}`;
+ $('over').scrollTop=0;stickIn=0;tally=calm?null:{t:0,to:t,d:.5+t/700*1.6,step:0};drawCurve(calm?t:0);$('back').onclick=home;if($('more'))$('more').onclick=()=>begin({q:random7().map(e=>e[1]),a:[]});
+ if($('copy'))$('copy').onclick=async()=>{const s=`${L('Dorot, day','דורות, יום')} ${run.day}: ${t}/700\n${run.a.map(a=>tier(a.s)[3]).join('')}\n${L('Final rank','הדירוג הסופי')}: ${L(...r[1])}`;try{await navigator.clipboard.writeText(s);$('copy').textContent=L('Copied','הועתק')}catch{const p=document.createElement('textarea');p.value=s;p.readOnly=true;p.rows=3;p.style.cssText='width:100%;color:#10203f;padding:10px';p.setAttribute('aria-label',L('Result to copy','תוצאה להעתקה'));$('copy').replaceWith(p);p.select()}};tick()};
+const tick=()=>{if(phase==='home')startLabel();if(!$('tick'))return;const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),s=Math.max(0,(m-n)/1000|0);$('tick').textContent=[s/3600|0,(s/60|0)%60,s%60].map(v=>String(v).padStart(2,'0')).join(':')};setInterval(tick,1000);
+const today=()=>{const d=dev.on?null:load('daily',null),n=dayNo();return d&&d.day===n?d:null};
+const startLabel=()=>{const d=today();$('start').textContent=!d||!d.a.length&&!d.ends?L(`Start day ${dayNo()}`,`יום ${dayNo()}: יוצאים לדרך`):d.a.length<7?L('Continue the journey','ממשיכים במסע'):L("See today's result",'התוצאה של היום')};
+const home=()=>{phase='home';flag=null;pos=base=0;show('home');startLabel()};
+$('start').onclick=()=>{beep([440,554,659]);begin(today()||{day:dayNo(),q:daily(dayNo()).map(e=>e[1]),a:[]})};
+$('how').onclick=()=>{$('help').showModal();$('help').scrollTop=0};
+const setLang=()=>{const h=document.documentElement;h.lang=L('en','he');h.dir=L('ltr','rtl');
+ $('name1').textContent=L('DOROT','דורות');$('name2').textContent=L('דורות','DOROT');$('name2').lang=L('he','en');
+ $('intro').textContent=L("Seven moments from Israel's history, 25 seconds each. The closer your guess, the further you travel.",'שבעה אירועים מההיסטוריה של ישראל, 25 שניות לכל אחד. ככל שהניחוש קרוב יותר, כך מתקדמים רחוק יותר.');
+ $('how').textContent=L('How to play','איך משחקים');$('lang').textContent=L('עברית','English');$('lang').lang=L('he','en');
+ $('year').placeholder=L('year','שנה');$('year').setAttribute('aria-label',L('Your guess, a year','הניחוש שלך, שנה'));$('go').textContent=L('GO','זהו');
+ $('range').textContent=L(`${Y0} to ${NOW}, then press Enter`,`${Y0} עד ${NOW}, ואז Enter`);
+ if(touch)$('keys').innerHTML=[1,2,3,4,5,6,7,8,9,'clear',0,'del'].map(k=>`<button type="button" data-k="${k}" ${isNaN(k)?'style="font-size:18px"':''}>${k==='clear'?L('Clear','ניקוי'):k==='del'?L('Del','מחיקה'):k}</button>`).join('');
+ $('help').innerHTML=`<h2>${L('How to play','איך משחקים')}</h2><p>${L('Read the moment, type the year it happened, press GO. A wild guess still scores 10, but running out of time scores nothing, so always type something.','קוראים את האירוע, מקלידים את השנה שבה הוא קרה ולוחצים על "זהו". גם ניחוש פרוע שווה 10 נקודות, אבל אם הזמן נגמר לא מקבלים כלום, אז תמיד כדאי להקליד משהו.')}</p>
+<table><thead><tr><th>${L('Points','נקודות')}</th><th>${L('How close','כמה קרוב')}</th></tr></thead><tbody>${TIERS.map(([s,n])=>{const k=ROOM[{85:0,60:1,30:2}[s]];return`<tr><td><b>${s}</b> ${L(...n)}</td><td>${L(...MEAN[s])}${k?L(`: within ${k} years`,`: הפרש של עד ${yrs(k)}`):''}</td></tr>`}).join('')}</tbody></table>
+<p>${L('Your traveller starts in 1860, and a perfect 700 brings them all the way to today.','המסע מתחיל ב-1860, ותוצאה מושלמת של 700 מביאה אותו עד היום.')}</p><p>${L('There is a new journey every midnight, the same for everyone. Come back every day to build a streak.','בכל חצות מחכה מסע חדש, זהה לכולם. כדאי לחזור בכל יום כדי לבנות רצף.')}</p><p>${L('The clock keeps running if you reload or leave during a question.','השעון ממשיך לרוץ גם אם מרעננים את הדף או יוצאים באמצע שאלה.')}</p><button id="close" class="go">${L('Got it','הבנתי')}</button>`;
+ $('close').onclick=()=>$('help').close();showSound();startLabel()};
+$('lang').onclick=()=>{he=!he;save('lang',L('en','he'));beep([440,660]);setLang()};
+$('year').oninput=()=>{$('year').value=$('year').value.replace(/\D/g,'').slice(0,4)};
+$('dock').onsubmit=ev=>{ev.preventDefault();const v=$('year').value;if(v.length<4){$('year').focus();return}guess(+v)};
+if(touch){$('year').readOnly=true;$('keys').onclick=ev=>{const k=ev.target.closest('button')?.dataset.k;if(!k)return;const v=$('year').value;$('year').value=k==='clear'?'':k==='del'?v.slice(0,-1):(v+k).slice(0,4);beep([520],'square',.03,.03)}}
+const frame=n=>{requestAnimationFrame(frame);const real=(n-last)/1000,dt=Math.min(.1,real)*dev.speed;last=n;clock+=dt;
+ if(phase==='ask'&&!$('help').open){const b=Math.ceil(left);if(!dev.pause)left-=real;const c=Math.max(0,Math.ceil(left));if(c!==b){$('time').textContent=c;if(c<=5){$('time').className='low';if(c)beep([880],'square',.04,.03)}}if(left<=0){const v=$('year').value;guess(v.length===4?+v:null)}}
+ if(dev.ride){pos=(pos+dt*22)%700;hud()}
+ if(trip){trip.t+=dt;const k=Math.min(1,trip.t/trip.d);let z=ease(k);
+  if(trip.rocket){const was=boost?.part;boost=launchAt(trip.t);z=boost.go;
+   if(boost.part===0&&boost.fire&&Math.random()<dt*45)puff(2,60,0);if(boost.part===1&&boost.go<.12&&Math.random()<dt*60)puff(2,80,0);
+   if(was===0&&boost.part===1){puff(16,110,0);beep([82,98,117,139,165,196,233,277,330,392,466,554],'sawtooth',.12,.03)}
+   if(was===1&&boost.part===2){puff(18,120,0);gold=4;if(!trip.e?.[5])pop(GOLD)}}
+  pos=trip.from+(trip.to-trip.from)*z;hud();watchEra();if(k===1&&performance.now()-arrived>1300)trip.demo?demoEnd():reveal()}else watchEra();
+ if(tl)slide(dt);
+ if(tally&&phase==='end'){tally.t+=dt;const k=Math.min(1,tally.t/tally.d),v=tally.to*(1-(1-k)**2);$('count').textContent=Math.round(v);if(v-tally.step>45){tally.step=v;beep([300+v*.8],'square',.04,.03)}drawCurve(v);if(k===1){tally=null;stickIn=.35}}
+ if(stickIn>0&&phase==='end'&&(stickIn-=dt)<=0){$('rank').classList.add('on');beep([140,90],'square',.05,.07);beep([523,659,784],'triangle',.1,.06)}
+ if(!trip&&boost)boost=null;steer(dt);draw(dt);cv.style.transform=boost?`scale(${boost.zoom.toFixed(3)})`:''};
+
+/* ---------- developer mode ---------- */
+// An empty stage with the scenery and the points display, for watching animations.
+const stage=()=>{show('play');phase='demo';$('card').hidden=$('dock').hidden=true;$('pips').innerHTML='';flag=null;hud()};
+const demoEnd=()=>{const s=trip.s;pos=trip.to;trip=null;hud();if(s>=85){if(s<100||calm)pop();beep([523,659,784,1047],'square',.1)}else beep(s>=30?[392,494]:[262,220],'triangle',.13,.08)};
+const yearFor=(y,s)=>{if(!s)return null;const r=ROOM,d={100:0,85:r[0],60:r[1],30:r[2],10:r[2]+30}[s];return y+d<=NOW?y+d:y-d};
+const devScore=s=>{if(phase==='ask'){guess(yearFor(byText(run.q[run.a.length])[0],s));return}
+ const from=pos+s>700?0:pos;stage();pos=base=from;flag=s||'?';flagC=tier(s)[2];trip={demo:true,from,to:from+s,s,...pace(s)};beep(s?[330,392,440]:[220,180,150],'square',.08)};
+const devDraw=()=>{$('dev').hidden=!dev.on;for(const k of['pause','answers'])$('dev-'+k).checked=dev[k];$('dev-speed').value=dev.speed};
+const devSet=on=>{dev.on=on;if(!on)Object.assign(dev,{speed:1,pause:false,answers:false});save('dev',on);devDraw();home()};
+addEventListener('keydown',ev=>{if(ev.shiftKey&&ev.code==='KeyD'&&!ev.metaKey&&!ev.ctrlKey&&!ev.altKey){ev.preventDefault();devSet(!dev.on)}});
+let taps=[];$('sign').onclick=()=>{const n=Date.now();taps=[...taps,n].filter(t=>n-t<3000);if(taps.length>4){taps=[];devSet(!dev.on)}};
+$('dev-eras').innerHTML=ERAS.map((e,i)=>`<button type="button" data-e="${i}">${e[1][0]}</button>`).join('');
+$('dev-eras').onclick=ev=>{const i=ev.target.dataset.e;if(i==null)return;const on=dev.ride;stage();pos=base=i*SPAN;dev.ride=on;hud()};
+$('dev-scores').innerHTML=TIERS.map(t=>`<button type="button" data-s="${t[0]}" style="background:${t[2]}">${t[0]}</button>`).join('');
+$('dev-scores').onclick=ev=>{const v=ev.target.dataset.s;if(v!=null&&!trip)devScore(+v)};
+$('dev-ride').onclick=()=>{const on=!dev.ride;if(phase!=='demo')stage();trip=null;flag=null;dev.ride=on};
+$('dev-pop').onclick=()=>pop();$('dev-gold').onclick=()=>pop(GOLD);
+$('dev-speed').onchange=ev=>dev.speed=+ev.target.value;
+$('dev-pause').onchange=ev=>dev.pause=ev.target.checked;
+$('dev-answers').onchange=ev=>{dev.answers=ev.target.checked;if(phase==='ask'){const e=byText(run.q[run.a.length]);$('hint').textContent=words(e)[2]+(dev.answers?` (answer: ${e[0]})`:'')}};
+$('dev-pick').innerHTML=SORTED.map((e,i)=>`<option value="${i}">${e[0]} ${esc(e[1])}</option>`).join('');
+$('dev-ask').onclick=()=>{const t=SORTED[$('dev-pick').value][1];begin({q:[t,...random7().map(e=>e[1]).filter(q=>q!==t)].slice(0,7),a:[]})};
+$('dev-day').value=dayNo();$('dev-play').onclick=()=>{const n=Math.max(1,Math.floor(+$('dev-day').value)||1);$('dev-day').value=n;begin({day:n,q:daily(n).map(e=>e[1]),a:[]})};
+$('dev-end').onclick=()=>{const r=run&&run.a.length<7&&phase!=='home'?run:{day:dayNo(),q:daily(dayNo()).map(e=>e[1]),a:[]};while(r.a.length<7){const s=TIERS[Math.random()*6|0][0];r.a.push({g:yearFor(byText(r.q[r.a.length])[0],s),s})}begin(r)};
+$('dev-off').onclick=()=>devSet(false);
+$('dev-calm').hidden=!calm;if(innerWidth<760)$('dev').open=false;
+dev.on=load('dev',false);devDraw();setLang();
+window.claude?.hot?.snapshot?.(()=>({run,phase}));
+home();{const d=window.claude?.hot?.data;if(d?.run&&d.phase!=='home')begin(d.run)}
+requestAnimationFrame(frame);window.dorotStarted=true;
+}
+</script></body></html>
